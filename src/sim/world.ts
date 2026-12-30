@@ -1,8 +1,11 @@
 import { bridgeOf, moveJeff } from "./bridge"
+import { overlaps } from "./box"
 import { NO_BUTTONS, type Buttons } from "./buttons"
 import type { Level } from "./level"
-import { BODY_WIDTH, createPlayer, movePlayer, type Player } from "./player"
+import { BODY_HEIGHT, BODY_WIDTH, createPlayer, type Player } from "./player"
 import { movePulled, startPulled, startsPull } from "./pull"
+import { moveJacob, shieldOf } from "./shield"
+import { boxOfShot, moveShots, type Shot } from "./shots"
 import { TILE } from "./units"
 
 /** How much of the level is in view. */
@@ -15,23 +18,28 @@ type Who = keyof Both<unknown>
 /** How the game ended. A mistake of one player is the end for both. */
 type Outcome =
   | Readonly<{ isWon: true }>
-  | Readonly<{ isWon: false; who: Who; how: "edge" | "fall" }>
+  | Readonly<{ isWon: false; who: Who; how: "edge" | "fall" | "shot" }>
 
 /** Everything that changes as the game goes on. It is never changed in place. */
 export type World = Readonly<{
+  /** How many steps have gone by. */
+  step: number
   /** The left edge of the view. */
   camera: number
   players: Both<Player>
+  shots: readonly Shot[]
   /** Missing while the game goes on. */
   outcome: Outcome | null
 }>
 
 export const createWorld = (level: Level): World => ({
+  step: 0,
   camera: 0,
   players: {
     jeff: createPlayer(level.jeffStart, NO_BUTTONS),
     jacob: createPlayer(level.jacobStart, NO_BUTTONS),
   },
+  shots: [],
   outcome: null,
 })
 
@@ -41,14 +49,29 @@ const keepInView = (player: Player, camera: number): Player => ({
   x: Math.min(player.x, camera + VIEW_WIDTH - BODY_WIDTH / 2),
 })
 
+/** A bridge lies under the shots, and nothing hits a player who is being pulled. */
+const isHit = (who: Who, player: Player, shots: readonly Shot[]): boolean => {
+  if (player.isPulled || (who === "jeff" && player.isTransformed)) return false
+  const body = {
+    left: player.x - BODY_WIDTH / 2,
+    right: player.x + BODY_WIDTH / 2,
+    top: player.y - BODY_HEIGHT,
+    bottom: player.y,
+  }
+  return shots.some((shot) => overlaps(boxOfShot(shot), body))
+}
+
 const findOutcome = (
   level: Level,
-  { camera, players }: World,
+  { camera, players, shots }: World,
 ): Outcome | null => {
   for (const who of ["jeff", "jacob"] as const) {
     const { x, y } = players[who]
     if (x - BODY_WIDTH / 2 <= camera) return { isWon: false, who, how: "edge" }
     if (y > level.rows.length * TILE) return { isWon: false, who, how: "fall" }
+    if (isHit(who, players[who], shots)) {
+      return { isWon: false, who, how: "shot" }
+    }
   }
   const { finish } = level
   if (finish === null) return null
@@ -83,10 +106,18 @@ export const stepWorld = (
     : moveJeff(level, before.jeff, buttons.jeff)
   const jacob = before.jacob.isPulled
     ? movePulled(before.jacob, before.jeff, buttons.jacob)
-    : movePlayer(level, before.jacob, buttons.jacob, bridgeOf(jeff))
+    : moveJacob(level, before.jacob, buttons.jacob, bridgeOf(jeff))
+  const step = world.step + 1
+  const shield = shieldOf(jacob)
+  const shots = moveShots(level, world.shots, step, {
+    left: camera,
+    right: camera + VIEW_WIDTH,
+  }).filter((shot) => !shield || !overlaps(boxOfShot(shot), shield))
   const next: World = {
     ...world,
+    step,
     camera,
+    shots,
     players: {
       jeff: keepInView(jeff, camera),
       jacob: keepInView(jacob, camera),

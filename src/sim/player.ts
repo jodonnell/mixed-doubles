@@ -5,7 +5,6 @@ import { PIXEL, TILE } from "./units"
 export const BODY_WIDTH = 28 * PIXEL
 export const BODY_HEIGHT = 40 * PIXEL
 
-const RUN_SPEED = 4 * PIXEL
 const JUMP_SPEED = 9 * PIXEL
 const GRAVITY = PIXEL / 2
 const FALL_SPEED = 12 * PIXEL
@@ -112,12 +111,18 @@ const moveY = (
 const facingFor = (by: number, before: 1 | -1): 1 | -1 =>
   by === 0 ? before : by > 0 ? 1 : -1
 
+/** How a player gets about in a form. */
+type Gait = Readonly<{ speed: number; canJump: boolean }>
+
+const RUNNING: Gait = { speed: 4 * PIXEL, canJump: true }
+
 /** One step of running, jumping and falling. */
 export const movePlayer = (
   level: Level,
   player: Player,
   buttons: Buttons,
   ledge: Ledge | null,
+  { speed, canJump }: Gait = RUNNING,
 ): Player => {
   const lateJump = player.isGrounded
     ? LATE_JUMP_STEPS
@@ -126,11 +131,11 @@ export const movePlayer = (
     buttons.jump && !player.held.jump
       ? EARLY_JUMP_STEPS
       : Math.max(0, player.earlyJump - 1)
-  const isJumping = lateJump > 0 && earlyJump > 0
+  const isJumping = canJump && lateJump > 0 && earlyJump > 0
   const speedY = isJumping
     ? -JUMP_SPEED
     : Math.min(FALL_SPEED, player.speedY + GRAVITY)
-  const by = (Number(buttons.right) - Number(buttons.left)) * RUN_SPEED
+  const by = (Number(buttons.right) - Number(buttons.left)) * speed
   return moveY(
     level,
     {

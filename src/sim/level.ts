@@ -9,6 +9,8 @@ export type Level = Readonly<{
   /** Where the players' feet are at the start. */
   jeffStart: Place
   jacobStart: Place
+  /** They fire to the left. */
+  cannons: readonly Place[]
   /** Both players must get past it to win. If it is missing, they can't. */
   finish: number | null
   /** How far the view moves on in a step. */
@@ -19,6 +21,7 @@ const SOLID = "#"
 const JEFF = "A"
 const JACOB = "G"
 const FINISH = "F"
+const CANNON = "C"
 
 /** Every place with a mark, at the middle of its tile's lower side. */
 const findAll = (rows: readonly string[], mark: string): Place[] =>
@@ -40,7 +43,7 @@ const findOne = (rows: readonly string[], mark: string): Place => {
 
 /**
  * Reads a level that is drawn in text: `#` is solid, `A` is where Jeff (the
- * Architect) starts and `G` where Jacob (the Guardian) does. `F` is the finish. The
+ * Architect) starts and `G` where Jacob (the Guardian) does. `C` is a cannon and `F` the finish. The
  * rest is open.
  */
 export const parseLevel = (
@@ -56,6 +59,7 @@ export const parseLevel = (
     columns,
     jeffStart: findOne(rows, JEFF),
     jacobStart: findOne(rows, JACOB),
+    cannons: findAll(rows, CANNON),
     finish: findAll(rows, FINISH)[0]?.x ?? null,
     scrollSpeed,
   }
