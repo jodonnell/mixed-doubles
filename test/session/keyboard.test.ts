@@ -20,13 +20,16 @@ describe("the keyboard", () => {
   let restarts = 0
   let mutes = 0
   let pauses = 0
+  let fresh = 0
   beforeEach(() => {
     restarts = 0
     mutes = 0
     pauses = 0
+    fresh = 0
     keyboard = createKeyboard({
       onRestart: () => (restarts += 1),
       onMute: () => (mutes += 1),
+      onStartOver: () => (fresh += 1),
       onPause: () => (pauses += 1),
     })
   })
@@ -73,6 +76,12 @@ describe("the keyboard", () => {
   it.each(["KeyP", "Escape"])("pauses with %s", (code) => {
     press(code)
     expect(pauses).toBe(1)
+  })
+
+  it("starts over with T", () => {
+    press("KeyT")
+    expect(fresh).toBe(1)
+    expect(restarts).toBe(0)
   })
 
   it("keeps its keys from the browser, but not the browser's shortcuts", () => {

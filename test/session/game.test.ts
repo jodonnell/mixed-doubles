@@ -52,6 +52,24 @@ describe("a game", () => {
     expect(game.history()).toHaveLength(1)
   })
 
+  it("goes on from the last checkpoint, while its time runs on", () => {
+    const far = parseLevel(
+      ["....................", "A.G...K.............", "############........"],
+      0,
+    )
+    const right = { ...NO_BUTTONS, right: true }
+    const game = createGame(far, () => ({ jeff: right, jacob: right }))
+    while (!game.current().outcome) game.step()
+    const steps = game.elapsed()
+    game.restart()
+    expect(game.current().checkpoint).toBe(0)
+    game.step()
+    expect(game.elapsed()).toBe(steps + 1)
+    game.startOver()
+    expect(game.current().checkpoint).toBeNull()
+    expect(game.elapsed()).toBe(0)
+  })
+
   it("starts over at once", () => {
     const game = createGame(level, read)
     const start = game.current()

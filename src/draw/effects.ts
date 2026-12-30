@@ -145,6 +145,18 @@ export const createEffects = (): Effects => {
             life: 0.7,
           })
           break
+        case "crumble":
+          burst({
+            x: event.at.x / PIXEL,
+            y: event.at.y / PIXEL,
+            count: 14,
+            colors: [COLORS.rock, COLORS.dirtLight, COLORS.dirtDark],
+            speed: 130,
+            size: 13,
+            life: 1,
+            gravity: 900,
+          })
+          break
         case "fire":
           shake = Math.max(shake, 2)
           break

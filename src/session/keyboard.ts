@@ -27,12 +27,14 @@ const KEYS: Both<Keys> = {
   },
 }
 const RESTART = "KeyR"
+const START_OVER = "KeyT"
 const MUTE = "KeyM"
 const PAUSE = ["KeyP", "Escape"]
 const OWN_KEYS = new Set([
   ...Object.values(KEYS.jeff),
   ...Object.values(KEYS.jacob),
   RESTART,
+  START_OVER,
   MUTE,
   ...PAUSE,
 ])
@@ -40,10 +42,12 @@ const OWN_KEYS = new Set([
 /** Both players on one keyboard. */
 export const createKeyboard = ({
   onRestart,
+  onStartOver,
   onMute,
   onPause,
 }: Readonly<{
   onRestart: () => void
+  onStartOver: () => void
   onMute: () => void
   onPause: () => void
 }>): Keyboard => {
@@ -58,6 +62,7 @@ export const createKeyboard = ({
     event.preventDefault()
     if (event.repeat) return
     if (event.code === RESTART) onRestart()
+    if (event.code === START_OVER) onStartOver()
     if (event.code === MUTE) onMute()
     if (PAUSE.includes(event.code)) onPause()
     held.add(event.code)

@@ -114,6 +114,24 @@ export const createSounds = ({ start }: Speaker): Sounds => {
         case "clutch":
           tune([784, 1047, 1319, 1568], 0.06, "square")
           break
+        case "open":
+          tune([392, 587], 0.07, "square")
+          break
+        case "shut":
+          tone({
+            from: 300,
+            to: 130,
+            seconds: 0.12,
+            shape: "square",
+            volume: 0.2,
+          })
+          break
+        case "crumble":
+          hiss(350, 0.22, 0.5)
+          break
+        case "checkpoint":
+          tune([523, 784, 1047], 0.08, "triangle")
+          break
         case "fire":
           tone({ from: 160, to: 45, seconds: 0.2, volume: 0.6 })
           hiss(800, 0.16, 0.35)

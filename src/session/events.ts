@@ -14,7 +14,10 @@ export type GameEvent =
     }>
   /** `who` pulled the other one over just in time. */
   | Readonly<{ kind: "clutch"; who: Who }>
-  | Readonly<{ kind: "fire" | "block"; at: Place }>
+  | Readonly<{ kind: "fire" | "block" | "crumble"; at: Place }>
+  /** By the letter of the gate, or of several that are the same. */
+  | Readonly<{ kind: "open" | "shut"; gate: string }>
+  | Readonly<{ kind: "checkpoint" }>
   | (Readonly<{ kind: "lose" }> & Omit<Outcome & { isWon: false }, "isWon">)
   | Readonly<{ kind: "win" }>
 
@@ -70,6 +73,28 @@ const clutchEvents = (level: Level, before: World, after: World): GameEvent[] =>
     )
     .map((who) => ({ kind: "clutch", who: who === "jeff" ? "jacob" : "jeff" }))
 
+const blockEvents = (before: World, after: World): GameEvent[] => {
+  const crumbled = after.blocks.crumbs.filter(
+    ({ left }, i) => left === 0 && before.blocks.crumbs[i]?.left !== 0,
+  )
+  const from = before.blocks.openGates
+  const to = after.blocks.openGates
+  const isNew = after.checkpoint !== before.checkpoint
+  return [
+    ...crumbled.map(({ column, row }) => ({
+      kind: "crumble" as const,
+      at: { x: (column + 0.5) * TILE, y: (row + 0.5) * TILE },
+    })),
+    ...[...to]
+      .filter((gate) => !from.includes(gate))
+      .map((gate) => ({ kind: "open" as const, gate })),
+    ...[...from]
+      .filter((gate) => !to.includes(gate))
+      .map((gate) => ({ kind: "shut" as const, gate })),
+    ...(isNew ? [{ kind: "checkpoint" as const }] : []),
+  ]
+}
+
 const endEvents = (before: World, { outcome }: World): GameEvent[] => {
   if (before.outcome || !outcome) return []
   if (outcome.isWon) return [{ kind: "win" }]
@@ -88,6 +113,7 @@ export const findEvents = (
         ...playerEvents(before, after, "jeff"),
         ...playerEvents(before, after, "jacob"),
         ...clutchEvents(level, before, after),
+        ...blockEvents(before, after),
         ...shotEvents(before, after),
         ...endEvents(before, after),
       ]

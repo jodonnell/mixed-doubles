@@ -19,7 +19,7 @@ export type Blocks = Readonly<{
   openGates: string
 }>
 
-const CRUMBLE_STEPS = 0.9 * STEPS_PER_SECOND
+export const CRUMBLE_STEPS = 0.9 * STEPS_PER_SECOND
 const CRUMBLY = "x"
 const SWITCHES = "123456789"
 const GATES = "abcdefghi"
@@ -32,10 +32,10 @@ const findBlocks = (level: Level, marks: string): Block[] =>
       marks.includes(mark) ? [{ column, row, mark }] : [],
     ),
   )
-const findCrumbly = (level: Level) => findBlocks(level, CRUMBLY)
-const findGates = (level: Level) => findBlocks(level, GATES)
+export const findCrumbly = (level: Level) => findBlocks(level, CRUMBLY)
+export const findGates = (level: Level) => findBlocks(level, GATES)
 /** A switch has the mark of its gates here. */
-const findSwitches = (level: Level): Block[] =>
+export const findSwitches = (level: Level): Block[] =>
   findBlocks(level, SWITCHES).map((block) => ({
     ...block,
     mark: GATES[SWITCHES.indexOf(block.mark)],

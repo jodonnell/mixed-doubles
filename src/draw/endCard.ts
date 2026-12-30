@@ -70,7 +70,7 @@ const remarkOn = ({ outcome, isRecord, score }: Result): string => {
 
 const timeOf = ({ outcome, steps, best }: Result): string => {
   const record = best === null ? "" : `   Best ${inSeconds(best)}`
-  return `${outcome.isWon ? "Time" : "Lasted"} ${inSeconds(steps)}${record}`
+  return `${outcome.isWon ? "Time" : "So far"} ${inSeconds(steps)}${record}`
 }
 
 export const createEndCard = (): EndCard => {
@@ -107,7 +107,8 @@ export const createEndCard = (): EndCard => {
     add(words(timeOf(result), 17, COLORS.jeffHat), 102)
     add(words(counts("Blame", score.losses), 16), 128)
     add(words(counts("Clutch saves", score.saves), 16), 152)
-    add(line("[R] go again", 19), 190)
+    const again = outcome.isWon ? "[R] go again" : "[R] go on   [T] start over"
+    add(line(again, 19), 190)
   }
 
   return {

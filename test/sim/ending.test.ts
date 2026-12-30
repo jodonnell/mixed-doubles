@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import { BODY_WIDTH } from "@/src/sim/player"
 import { PIXEL, TILE } from "@/src/sim/units"
 import { VIEW_WIDTH } from "@/src/sim/world"
+import { parseLevel } from "@/src/sim/level"
 import { play } from "./play"
 
 const WIDE = "............................"
@@ -13,6 +14,25 @@ describe("scrolling", () => {
     const game = play(OPEN, PIXEL)
     game.hold(10)
     expect(game.world.camera).toBe(10 * PIXEL)
+  })
+
+  it("goes faster or slower from place to place", () => {
+    const slow = { from: 0, speed: PIXEL }
+    const fast = { from: 12, speed: 3 * PIXEL }
+    const game = play(parseLevel(OPEN, [slow, fast]))
+    const moved = () => {
+      const before = game.world.camera
+      game.step()
+      return game.world.camera - before
+    }
+    expect(moved()).toBe(slow.speed)
+    game.until(({ camera }) => camera > 12 * TILE, {
+      jeff: { right: true },
+      jacob: { right: true },
+    })
+    // Until the view has caught up with them
+    game.hold(30)
+    expect(moved()).toBe(fast.speed)
   })
 
   it("hurries to keep up when both players are far ahead", () => {

@@ -85,6 +85,19 @@ describe("what happens in a game", () => {
     expect(falling.events).toContainEqual({ kind: "clutch", who: "jacob" })
   })
 
+  it("tells of gates, crumbling floors and checkpoints", () => {
+    const game = run([
+      "....................",
+      "A.G.K1..............",
+      "######xxx###########",
+    ])
+    game.hold(150, { jeff: { right: true }, jacob: { right: true } })
+    expect(game.kinds().filter((kind) => kind === "crumble")).toHaveLength(3)
+    expect(game.kinds().filter((kind) => kind === "checkpoint")).toHaveLength(1)
+    expect(game.events).toContainEqual({ kind: "open", gate: "a" })
+    expect(game.events).toContainEqual({ kind: "shut", gate: "a" })
+  })
+
   it("tells of shots that are fired and stopped", () => {
     const game = run([
       "############",

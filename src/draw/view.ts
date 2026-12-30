@@ -6,7 +6,9 @@ import type { Player } from "@/src/sim/player"
 import { SHOT_SPEED } from "@/src/sim/shots"
 import { PIXEL, TILE } from "@/src/sim/units"
 import { VIEW_WIDTH, type World } from "@/src/sim/world"
+import { groundOf } from "@/src/sim/blocks"
 import { createAtmosphere } from "./atmosphere"
+import { createBlocks } from "./blocks"
 import { createBackdrop } from "./backdrop"
 import { createCharacters } from "./characters"
 import { createEffects } from "./effects"
@@ -59,7 +61,7 @@ export type View = Readonly<{
   /** Shows what just happened, given the world after it. */
   react: (event: GameEvent, world: World) => void
   /** Forgets what was going on, as the game starts over. */
-  reset: () => void
+  reset: (world: World) => void
   /** Calls back before each drawing, with the seconds since the last. */
   onFrame: (callback: (delta: number) => void) => void
 }>
@@ -84,7 +86,8 @@ export const createView = async (level: Level): Promise<View> => {
   const backdrop = createBackdrop(width, height, length)
   const atmosphere = createAtmosphere(level, width, height, VOID_WIDTH)
   const blades = growGrass(level)
-  const signs = createSigns(level)
+  const signs = createSigns()
+  const blocks = createBlocks(level)
   const props = new Graphics()
   const grass = new Graphics()
   const shots = new Graphics()
@@ -95,6 +98,7 @@ export const createView = async (level: Level): Promise<View> => {
     drawTunnels(level),
     props,
     drawTerrain(level),
+    blocks.graphics,
     signs.container,
     shots,
     characters.container,
@@ -187,8 +191,10 @@ export const createView = async (level: Level): Promise<View> => {
         drawCannon(props, x / PIXEL, y / PIXEL, recoil)
       }
       drawFinish(props, level, time)
+      blocks.draw(current, time, delta)
+      const ground = groundOf(level, current.blocks)
       shots.clear()
-      for (const player of [jeff, jacob]) drawShadow(shots, level, player)
+      for (const player of [jeff, jacob]) drawShadow(shots, ground, player)
       for (const { x, y } of current.shots) {
         const left = x + SHOT_SPEED * (1 - alpha)
         drawShot(shots, left / PIXEL, y / PIXEL, time)
@@ -223,20 +229,23 @@ export const createView = async (level: Level): Promise<View> => {
       characters.react(event)
       effects.react(event, world)
       if (event.kind === "fire") recoils.set(event.at.x, 1)
+      if (event.kind === "checkpoint") {
+        overlay.popUp("CHECKPOINT", COLORS.good, width / 2, 170)
+      }
       if (event.kind === "clutch") {
         const { x, y } = world.players[event.who]
         const left = (x - world.camera) / PIXEL + VOID_WIDTH
         overlay.popUp("CLUTCH!", COLORS[event.who], left, y / PIXEL - 90)
       }
     },
-    reset() {
+    reset({ camera: start, players }) {
       characters.reset()
       effects.reset()
       recoils.clear()
       zoom = 1
       overlay.openFrom(
-        level.jeffStart.x / PIXEL + VOID_WIDTH + 48,
-        level.jeffStart.y / PIXEL - 20,
+        (players.jacob.x - start) / PIXEL + VOID_WIDTH - 24,
+        players.jacob.y / PIXEL - 20,
       )
     },
     onFrame(callback) {

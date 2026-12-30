@@ -1,5 +1,6 @@
 import { Graphics } from "pixi.js"
 import type { Level } from "@/src/sim/level"
+import { TILE } from "@/src/sim/units"
 import type { Both, World } from "@/src/sim/world"
 import { COLORS } from "./palette"
 
@@ -34,6 +35,11 @@ export const createProgress = (level: Level): Progress => {
         .fill(COLORS.white)
         .poly([WIDTH + 1, -14, WIDTH + 13, -9, WIDTH + 1, -4])
         .fill(COLORS.good)
+      for (const { x } of level.checkpoints) {
+        graphics
+          .circle(at(x), 0, 3.5)
+          .fill(x <= camera + 8 * TILE ? COLORS.good : COLORS.metalLight)
+      }
       for (const who of ["jeff", "jacob"] as const) {
         graphics
           .circle(places[who], 0, 7)

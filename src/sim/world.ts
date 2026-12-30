@@ -2,7 +2,7 @@ import { groundOf, stepBlocks, type Blocks } from "./blocks"
 import { bridgeOf, moveJeff } from "./bridge"
 import { overlaps } from "./box"
 import { NO_BUTTONS, type Buttons } from "./buttons"
-import type { Level, Place } from "./level"
+import { scrollSpeedAt, type Level, type Place } from "./level"
 import { bodyOf, BODY_WIDTH, carry, createPlayer, type Player } from "./player"
 import { movePulled, startPulled, startsPull } from "./pull"
 import { moveJacob, shieldOf, stepOf } from "./shield"
@@ -17,6 +17,9 @@ export const VIEW_WIDTH = 20 * TILE
  * its right edge would hold players back in the middle of a jump.
  */
 const FAR_AHEAD = 0.5 * VIEW_WIDTH
+
+/** How far into the view the place is that sets its speed: where players mostly are. */
+const PACED_AT = 7 * TILE
 
 /** One of something for each player. */
 export type Both<T> = Readonly<{ jeff: T; jacob: T }>
@@ -43,7 +46,7 @@ export type World = Readonly<{
 }>
 
 /** How far into the view players are who start at a checkpoint. */
-const START_AHEAD = 5 * TILE
+const START_AHEAD = 7 * TILE
 
 /** The start of a game: that of the level, or a checkpoint. */
 export const createWorld = (
@@ -79,7 +82,7 @@ const findCheckpoint = (
 /** It never stops or goes back. */
 const moveCamera = (level: Level, { camera, players }: World): number =>
   Math.max(
-    camera + level.scrollSpeed,
+    camera + scrollSpeedAt(level, (camera + PACED_AT) / TILE),
     Math.min(players.jeff.x, players.jacob.x) - FAR_AHEAD,
   )
 

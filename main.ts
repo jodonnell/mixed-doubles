@@ -12,13 +12,12 @@ import { countScore, NO_SCORE } from "./src/session/score"
 import { createMusic } from "./src/sound/music"
 import { createSpeaker } from "./src/sound/speaker"
 import { createSounds } from "./src/sound/sounds"
-import { FIRST_LEVEL, FIRST_SCROLL_SPEED } from "./src/sim/firstLevel"
-import { parseLevel } from "./src/sim/level"
+import { FIRST_LEVEL } from "./src/sim/firstLevel"
 
 /** For how long a loss is seen as it happened, before its replay. */
 const SECONDS_TO_REPLAY = 1.8
 
-const level = parseLevel(FIRST_LEVEL, FIRST_SCROLL_SPEED)
+const level = FIRST_LEVEL
 const view = await createView(level)
 const speaker = createSpeaker()
 const sounds = createSounds(speaker)
@@ -32,10 +31,11 @@ let replay: Replay | null = null
 let isPaused = false
 
 const finish = () => {
-  const { outcome, step } = game.current()
+  const { outcome } = game.current()
+  const steps = game.elapsed()
   if (!outcome) return
-  const isRecord = outcome.isWon && record.offer(step)
-  result = { outcome, steps: step, best: record.best(), isRecord, score }
+  const isRecord = outcome.isWon && record.offer(steps)
+  result = { outcome, steps, best: record.best(), isRecord, score }
 }
 const onEvent = (event: GameEvent) => {
   score = countScore(score, event)
@@ -48,9 +48,11 @@ const setPaused = (paused: boolean) => {
   if (paused) loop.stop()
   else loop.start()
 }
-const restart = () => {
-  game.restart()
-  view.reset()
+/** After a win there is nothing to go on with but a new game. */
+const restart = (isNew = result?.outcome.isWon ?? false) => {
+  if (isNew) game.startOver()
+  else game.restart()
+  view.reset(game.current())
   result = null
   replay = null
   sinceResult = 0
@@ -60,7 +62,8 @@ const restart = () => {
 const onStart = () => (result ? restart() : setPaused(!isPaused))
 
 const keyboard = createKeyboard({
-  onRestart: restart,
+  onRestart: () => restart(),
+  onStartOver: () => restart(true),
   onMute: speaker.toggleMute,
   onPause: () => !result && setPaused(!isPaused),
 })

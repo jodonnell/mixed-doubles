@@ -3,6 +3,9 @@ import { TILE } from "./units"
 /** A place in the level. Down is positive. */
 export type Place = Readonly<{ x: number; y: number }>
 
+/** From which column the view moves how far in a step. The first is from 0. */
+export type Scroll = readonly Readonly<{ from: number; speed: number }>[]
+
 export type Level = Readonly<{
   rows: readonly string[]
   columns: number
@@ -15,8 +18,7 @@ export type Level = Readonly<{
   checkpoints: readonly Place[]
   /** Both players must get past it to win. If it is missing, they can't. */
   finish: number | null
-  /** How far the view moves on in a step. */
-  scrollSpeed: number
+  scroll: Scroll
 }>
 
 const SOLID = "#"
@@ -52,7 +54,7 @@ const findOne = (rows: readonly string[], mark: string): Place => {
  */
 export const parseLevel = (
   rows: readonly string[],
-  scrollSpeed: number,
+  scroll: number | Scroll,
 ): Level => {
   const columns = rows[0]?.length ?? 0
   if (rows.some((row) => row.length !== columns)) {
@@ -66,9 +68,13 @@ export const parseLevel = (
     cannons: findAll(rows, CANNON),
     checkpoints: findAll(rows, CHECKPOINT).sort((a, b) => a.x - b.x),
     finish: findAll(rows, FINISH)[0]?.x ?? null,
-    scrollSpeed,
+    scroll: typeof scroll === "number" ? [{ from: 0, speed: scroll }] : scroll,
   }
 }
+
+/** How far the view moves in a step, given a column that is in it. */
+export const scrollSpeedAt = ({ scroll }: Level, column: number): number =>
+  scroll.findLast(({ from }) => column >= from)?.speed ?? 0
 
 /** Whether a tile is solid. Outside the level, nothing is. */
 export const isSolid = (level: Level, column: number, row: number): boolean =>
