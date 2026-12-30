@@ -1,3 +1,4 @@
+import { bridgeOf, moveJeff } from "./bridge"
 import { NO_BUTTONS, type Buttons } from "./buttons"
 import type { Level } from "./level"
 import { BODY_WIDTH, createPlayer, movePlayer, type Player } from "./player"
@@ -61,12 +62,20 @@ export const stepWorld = (
 ): World => {
   if (world.outcome) return world
   const camera = world.camera + level.scrollSpeed
-  const move = (who: Who) =>
-    keepInView(movePlayer(level, world.players[who], buttons[who]), camera)
+  const jeff = moveJeff(level, world.players.jeff, buttons.jeff)
+  const jacob = movePlayer(
+    level,
+    world.players.jacob,
+    buttons.jacob,
+    bridgeOf(jeff),
+  )
   const next: World = {
     ...world,
     camera,
-    players: { jeff: move("jeff"), jacob: move("jacob") },
+    players: {
+      jeff: keepInView(jeff, camera),
+      jacob: keepInView(jacob, camera),
+    },
   }
   return { ...next, outcome: findOutcome(level, next) }
 }

@@ -20,7 +20,10 @@ export type Player = Readonly<{
   /** The feet. */
   y: number
   speedY: number
+  /** The way they last ran: 1 is to the right. */
+  facing: 1 | -1
   isGrounded: boolean
+  isTransformed: boolean
   /** How many more steps a jump can start without ground. */
   lateJump: number
   /** How many more steps a press of jump counts. */
@@ -32,11 +35,16 @@ export type Player = Readonly<{
 export const createPlayer = (start: Place, held: Buttons): Player => ({
   ...start,
   speedY: 0,
+  facing: 1,
   isGrounded: true,
+  isTransformed: false,
   lateJump: LATE_JUMP_STEPS,
   earlyJump: 0,
   held,
 })
+
+/** Something to stand on that isn't in the way from below or from the side. */
+export type Ledge = Readonly<{ left: number; right: number; y: number }>
 
 /** The tiles that a stretch touches. Touching only a tile's edge doesn't count. */
 const tilesFrom = (from: number, to: number): number[] => {
@@ -60,31 +68,53 @@ const moveX = (level: Level, player: Player, by: number): number => {
   return (by > 0 ? column : column + 1) * TILE - side
 }
 
-/** Moves up or down, up to the first ceiling or floor. */
-const moveY = (level: Level, player: Player, speedY: number): Player => {
+/** Moves up or down, up to the first ceiling, floor or ledge. */
+const moveY = (
+  level: Level,
+  player: Player,
+  speedY: number,
+  ledge: Ledge | null,
+): Player => {
   const y = player.y + speedY
   const row =
     speedY > 0 ? Math.ceil(y / TILE) - 1 : Math.floor((y - BODY_HEIGHT) / TILE)
-  const half = BODY_WIDTH / 2
-  const isBlocked = tilesFrom(player.x - half, player.x + half).some((column) =>
+  const left = player.x - BODY_WIDTH / 2
+  const right = player.x + BODY_WIDTH / 2
+  const isBlocked = tilesFrom(left, right).some((column) =>
     isSolid(level, column, row),
   )
+  const land = (floor: number): Player => ({
+    ...player,
+    y: floor,
+    speedY: 0,
+    isGrounded: true,
+  })
+  const isOnLedge =
+    ledge !== null &&
+    player.y <= ledge.y &&
+    y >= ledge.y &&
+    right > ledge.left &&
+    left < ledge.right
+  if (isOnLedge) return land(ledge.y)
   if (!isBlocked) return { ...player, y, speedY, isGrounded: false }
-  return speedY > 0
-    ? { ...player, y: row * TILE, speedY: 0, isGrounded: true }
-    : {
-        ...player,
-        y: (row + 1) * TILE + BODY_HEIGHT,
-        speedY: 0,
-        isGrounded: false,
-      }
+  if (speedY > 0) return land(row * TILE)
+  return {
+    ...player,
+    y: (row + 1) * TILE + BODY_HEIGHT,
+    speedY: 0,
+    isGrounded: false,
+  }
 }
+
+const facingFor = (by: number, before: 1 | -1): 1 | -1 =>
+  by === 0 ? before : by > 0 ? 1 : -1
 
 /** One step of running, jumping and falling. */
 export const movePlayer = (
   level: Level,
   player: Player,
   buttons: Buttons,
+  ledge: Ledge | null,
 ): Player => {
   const lateJump = player.isGrounded
     ? LATE_JUMP_STEPS
@@ -103,10 +133,13 @@ export const movePlayer = (
     {
       ...player,
       x: moveX(level, player, by),
+      facing: facingFor(by, player.facing),
+      isTransformed: false,
       lateJump: isJumping ? 0 : lateJump,
       earlyJump: isJumping ? 0 : earlyJump,
       held: buttons,
     },
     speedY,
+    ledge,
   )
 }
