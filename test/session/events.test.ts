@@ -1,0 +1,94 @@
+import { describe, expect, it } from "vitest"
+import { createGame } from "@/src/session/game"
+import type { GameEvent } from "@/src/session/events"
+import { NO_BUTTONS, type Buttons } from "@/src/sim/buttons"
+import { parseLevel } from "@/src/sim/level"
+
+/** Runs a game, and gives what happened in it. */
+const run = (rows: readonly string[]) => {
+  const events: GameEvent[] = []
+  let jeff: Partial<Buttons> = {}
+  let jacob: Partial<Buttons> = {}
+  const game = createGame(
+    parseLevel(rows, 0),
+    () => ({
+      jeff: { ...NO_BUTTONS, ...jeff },
+      jacob: { ...NO_BUTTONS, ...jacob },
+    }),
+    (event) => events.push(event),
+  )
+  return {
+    hold(
+      steps: number,
+      held: { jeff?: Partial<Buttons>; jacob?: Partial<Buttons> } = {},
+    ) {
+      jeff = held.jeff ?? {}
+      jacob = held.jacob ?? {}
+      for (let i = 0; i < steps; i += 1) game.step()
+    },
+    events,
+    kinds: () => events.map(({ kind }) => kind),
+  }
+}
+const OPEN = ["............", "............", ".A...G......", "############"]
+
+describe("what happens in a game", () => {
+  it("is nothing while both stand still", () => {
+    const game = run(OPEN)
+    game.hold(20)
+    expect(game.events).toEqual([])
+  })
+
+  it("tells of a jump and the landing, once each", () => {
+    const game = run(OPEN)
+    game.hold(100, { jeff: { jump: true } })
+    expect(game.events).toEqual([
+      { kind: "jump", who: "jeff" },
+      { kind: "land", who: "jeff" },
+    ])
+  })
+
+  it("tells when a player changes form and back", () => {
+    const game = run(OPEN)
+    game.hold(10, { jeff: { transform: true } })
+    game.hold(10)
+    expect(game.events).toEqual([
+      { kind: "transform", who: "jeff" },
+      { kind: "revert", who: "jeff" },
+    ])
+  })
+
+  it("tells of a pull, from the grab to the arrival", () => {
+    const game = run(OPEN)
+    game.hold(60, { jacob: { grab: true } })
+    expect(game.events).toContainEqual({ kind: "pull", who: "jeff" })
+    expect(game.events).toContainEqual({ kind: "arrive", who: "jeff" })
+    expect(game.kinds()).not.toContain("jump")
+  })
+
+  it("tells of shots that are fired and stopped", () => {
+    const game = run([
+      "############",
+      "............",
+      "A.G......C..",
+      "############",
+    ])
+    game.hold(200, { jacob: { transform: true } })
+    expect(game.kinds()).toContain("fire")
+    expect(game.kinds()).toContain("block")
+  })
+
+  it("tells once who lost it, and how", () => {
+    const game = run(["......", "A.G...", "###..."])
+    game.hold(100, { jacob: { right: true } })
+    expect(game.events.filter(({ kind }) => kind === "lose")).toEqual([
+      { kind: "lose", who: "jacob", how: "fall" },
+    ])
+  })
+
+  it("tells of a win", () => {
+    const game = run(["......", "A.GF..", "######"])
+    game.hold(60, { jeff: { right: true }, jacob: { right: true } })
+    expect(game.kinds()).toContain("win")
+  })
+})
