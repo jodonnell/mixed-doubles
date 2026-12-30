@@ -1,37 +1,26 @@
-import { Application, Assets, Container, Graphics, Text } from "pixi.js"
+import { Application, Assets, Container, Graphics } from "pixi.js"
 import fontUrl from "@/assets/fonts/OpenSans-Medium.ttf"
 import type { GameEvent } from "@/src/session/events"
 import type { Level } from "@/src/sim/level"
 import type { Player } from "@/src/sim/player"
 import { SHOT_SPEED } from "@/src/sim/shots"
 import { PIXEL, TILE } from "@/src/sim/units"
-import { VIEW_WIDTH, type Outcome, type Who, type World } from "@/src/sim/world"
+import { VIEW_WIDTH, type World } from "@/src/sim/world"
+import type { Blame } from "@/src/session/blame"
 import { createBackdrop } from "./backdrop"
 import { createCharacters } from "./characters"
 import { createEffects } from "./effects"
+import { createEndCard } from "./endCard"
+import { createProgress } from "./progress"
+import { createSigns } from "./signs"
+import { FONT } from "./words"
 import { drawCannon, drawFinish, drawShot, drawVoid } from "./props"
 import { drawTerrain } from "./terrain"
 
-const FONT = "OpenSans Medium"
-const NAMES: Record<Who, string> = { jeff: "Jeff", jacob: "Jacob" }
-const HINTS: Record<Who, string> = {
-  jeff: "Jeff: A D run, W jump, hold S bridge, E pull Jacob",
-  jacob: "Jacob: ← → run, ↑ jump, hold ↓ shield, / pull Jeff",
-}
 /** What is seen of the void, to the left of where players are lost. */
 const VOID_WIDTH = 72
 /** From how close to the void a player is in danger, in pixels. */
-const DANGER = 190
-
-const message = (outcome: Outcome): string => {
-  if (outcome.isWon) return "You both made it!"
-  const name = NAMES[outcome.who]
-  return {
-    edge: `${name} was left behind`,
-    fall: `${name} fell`,
-    shot: `${name} was shot`,
-  }[outcome.how]
-}
+const DANGER = 140
 
 const between = (from: number, to: number, alpha: number) =>
   from + (to - from) * alpha
@@ -45,7 +34,7 @@ const playerBetween = (from: Player, to: Player, alpha: number): Player => ({
 
 export type View = Readonly<{
   /** Draws what lies between two worlds, a step apart: from 0 to 1. */
-  draw: (previous: World, current: World, alpha: number) => void
+  draw: (previous: World, current: World, alpha: number, blame: Blame) => void
   /** Shows what just happened, given the world after it. */
   react: (event: GameEvent, world: World) => void
   /** Forgets what was going on, as the game starts over. */
@@ -70,15 +59,6 @@ export const createView = async (level: Level): Promise<View> => {
   const width = VOID_WIDTH + VIEW_WIDTH / PIXEL
   const height = (level.rows.length * TILE) / PIXEL
 
-  const text = (content: string, fontSize: number) =>
-    new Text({
-      text: content,
-      style: { fontFamily: FONT, fontSize, fill: 0xffffff, align: "center" },
-      resolution: 2 * window.devicePixelRatio,
-    })
-  const hints = text(`${HINTS.jeff}\n${HINTS.jacob}`, 18)
-  hints.position.set(60, 110)
-
   const backdrop = createBackdrop(width, height, (level.columns * TILE) / PIXEL)
   const props = new Graphics()
   const shots = new Graphics()
@@ -88,19 +68,27 @@ export const createView = async (level: Level): Promise<View> => {
   scenery.addChild(
     props,
     drawTerrain(level),
-    hints,
+    createSigns(level),
     shots,
     characters.container,
     effects.graphics,
   )
   const theVoid = new Graphics()
-  const ending = text("", 40)
-  ending.anchor.set(0.5)
-  ending.position.set(width / 2, height / 3)
+  const progress = createProgress(level)
+  progress.graphics.position.set(width / 2 - 150, height - 22)
+  const endCard = createEndCard()
+  endCard.container.position.set(width / 2, height * 0.32)
 
   const mask = new Graphics().rect(0, 0, width, height).fill(0xffffff)
   const frame = new Container()
-  frame.addChild(backdrop.container, scenery, theVoid, ending, mask)
+  frame.addChild(
+    backdrop.container,
+    scenery,
+    theVoid,
+    progress.graphics,
+    endCard.container,
+    mask,
+  )
   frame.mask = mask
   app.stage.addChild(frame)
 
@@ -121,7 +109,7 @@ export const createView = async (level: Level): Promise<View> => {
   const recoils = new Map<number, number>()
 
   return {
-    draw(previous, current, alphaNow) {
+    draw(previous, current, alphaNow, blame) {
       fit()
       const delta = app.ticker.deltaMS / 1000
       time += delta
@@ -164,8 +152,8 @@ export const createView = async (level: Level): Promise<View> => {
       const hunger = Math.max(danger(jeff), danger(jacob))
       drawVoid(theVoid, VOID_WIDTH, height, time, hunger)
 
-      const { outcome } = current
-      ending.text = outcome ? `${message(outcome)}\nPress R to run again` : ""
+      progress.draw(current)
+      endCard.draw(current.outcome, ended, blame)
     },
     react(event, world) {
       characters.react(event)

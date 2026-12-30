@@ -191,32 +191,15 @@ const drawShield = (
   flash: number,
 ) => {
   const height = 72 * unfolded
-  const back = facing * (9 - flash * 7)
-  const front = back + facing * 17
+  const x = facing * (20 - flash * 7)
   const color = flash > 0.3 ? COLORS.white : COLORS.jacobHat
-  // Seen from the side: a thick plate that curves around him
   graphics
-    .moveTo(back, -height)
-    .quadraticCurveTo(front + facing * 8, -height / 2, back, 0)
-    .lineTo(back + facing * 9, 0)
-    .quadraticCurveTo(
-      front + facing * 21,
-      -height / 2,
-      back + facing * 9,
-      -height,
-    )
-    .closePath()
+    .roundRect(x - 11, -height, 22, height, 11)
     .fill(color)
-    .stroke({ width: 3, color: COLORS.ink, join: "round" })
-    .moveTo(back + facing * 5, -height * 0.82)
-    .quadraticCurveTo(
-      front + facing * 13,
-      -height / 2,
-      back + facing * 5,
-      -height * 0.18,
-    )
-    .stroke({ width: 5, color: COLORS.jacob, cap: "round" })
-    .circle(front + facing * 3, -height / 2, 7)
+    .stroke({ width: 3, color: COLORS.ink })
+    .roundRect(x - 6, -height + 6, 12, Math.max(0, height - 12), 6)
+    .fill(COLORS.jacob)
+    .circle(x, -height / 2, 7)
     .fill(COLORS.jeffHat)
     .stroke({ width: 2.5, color: COLORS.ink })
 }

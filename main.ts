@@ -1,5 +1,6 @@
 import "./style.css"
 import { createView } from "./src/draw/view"
+import { countBlame, NO_BLAME } from "./src/session/blame"
 import { createGame } from "./src/session/game"
 import { createKeyboard } from "./src/session/keyboard"
 import { createLoop } from "./src/session/loop"
@@ -14,14 +15,16 @@ const keyboard = createKeyboard({
     view.reset()
   },
 })
-const game = createGame(level, keyboard.read, (event) =>
-  view.react(event, game.current()),
-)
+let blame = NO_BLAME
+const game = createGame(level, keyboard.read, (event) => {
+  blame = countBlame(blame, event)
+  view.react(event, game.current())
+})
 const loop = createLoop({ step: game.step })
 
 view.onFrame(() => {
   loop.advance()
-  view.draw(game.previous(), game.current(), loop.alpha())
+  view.draw(game.previous(), game.current(), loop.alpha(), blame)
 })
 loop.start()
 document.documentElement.dataset.started = "true"
