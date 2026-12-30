@@ -1,33 +1,26 @@
 import { Application, Assets, Container, Graphics, Text } from "pixi.js"
 import fontUrl from "@/assets/fonts/OpenSans-Medium.ttf"
-import type { Box } from "@/src/sim/box"
-import { bridgeOf } from "@/src/sim/bridge"
-import { isSolid, type Level } from "@/src/sim/level"
-import { BODY_HEIGHT, BODY_WIDTH, type Player } from "@/src/sim/player"
-import { shieldOf } from "@/src/sim/shield"
-import { boxOfShot, SHOT_SPEED } from "@/src/sim/shots"
+import type { GameEvent } from "@/src/session/events"
+import type { Level } from "@/src/sim/level"
+import type { Player } from "@/src/sim/player"
+import { SHOT_SPEED } from "@/src/sim/shots"
 import { PIXEL, TILE } from "@/src/sim/units"
 import { VIEW_WIDTH, type Outcome, type Who, type World } from "@/src/sim/world"
+import { createBackdrop } from "./backdrop"
+import { createCharacters } from "./characters"
+import { drawCannon, drawFinish, drawShot, drawVoid } from "./props"
+import { drawTerrain } from "./terrain"
 
 const FONT = "OpenSans Medium"
-const COLORS = {
-  sky: 0x20242c,
-  ground: 0x6b7280,
-  finish: 0x4ade80,
-  cannon: 0x111318,
-  shot: 0xf87171,
-  edge: 0xef4444,
-  arm: 0xe5e7eb,
-  jeff: 0xf59e0b,
-  jacob: 0x38bdf8,
-}
 const NAMES: Record<Who, string> = { jeff: "Jeff", jacob: "Jacob" }
 const HINTS: Record<Who, string> = {
   jeff: "Jeff: A D run, W jump, hold S bridge, E pull Jacob",
   jacob: "Jacob: ← → run, ↑ jump, hold ↓ shield, / pull Jeff",
 }
-const BRIDGE_THICKNESS = 10
-const EDGE_WIDTH = 6
+/** What is seen of the void, to the left of where players are lost. */
+const VOID_WIDTH = 72
+/** From how close to the void a player is in danger, in pixels. */
+const DANGER = 190
 
 const message = (outcome: Outcome): string => {
   if (outcome.isWon) return "You both made it!"
@@ -49,91 +42,12 @@ const playerBetween = (from: Player, to: Player, alpha: number): Player => ({
   y: between(from.y, to.y, alpha),
 })
 
-const fillBox = (graphics: Graphics, box: Box, color: number) =>
-  graphics
-    .rect(
-      box.left / PIXEL,
-      box.top / PIXEL,
-      (box.right - box.left) / PIXEL,
-      (box.bottom - box.top) / PIXEL,
-    )
-    .fill(color)
-
-const drawLevel = (level: Level): Graphics => {
-  const graphics = new Graphics()
-  level.rows.forEach((_, row) => {
-    for (let column = 0; column < level.columns; column += 1) {
-      if (!isSolid(level, column, row)) continue
-      const left = column * TILE
-      const top = row * TILE
-      const box = { left, top, right: left + TILE, bottom: top + TILE }
-      fillBox(graphics, box, COLORS.ground)
-    }
-  })
-  if (level.finish !== null) {
-    const box = {
-      left: level.finish,
-      right: level.finish + 6 * PIXEL,
-      top: 0,
-      bottom: level.jeffStart.y,
-    }
-    fillBox(graphics, box, COLORS.finish)
-  }
-  for (const { x, y } of level.cannons) {
-    const box = {
-      left: x - TILE / 2,
-      right: x + TILE / 2,
-      top: y - 1.4 * TILE,
-      bottom: y,
-    }
-    fillBox(graphics, box, COLORS.cannon)
-  }
-  return graphics
-}
-
-const drawPlayer = (graphics: Graphics, player: Player, color: number) => {
-  const left = player.x - BODY_WIDTH / 2
-  const top = player.y - BODY_HEIGHT
-  const body = { left, top, right: left + BODY_WIDTH, bottom: player.y }
-  fillBox(graphics, body, color)
-  // An eye, on the side that they face
-  graphics
-    .circle((player.x + player.facing * 6 * PIXEL) / PIXEL, top / PIXEL + 12, 4)
-    .fill(COLORS.cannon)
-}
-
-const drawJeff = (graphics: Graphics, jeff: Player) => {
-  const bridge = bridgeOf(jeff)
-  if (!bridge) {
-    drawPlayer(graphics, jeff, COLORS.jeff)
-    return
-  }
-  const box = {
-    left: bridge.left,
-    right: bridge.right,
-    top: bridge.y,
-    bottom: bridge.y + BRIDGE_THICKNESS * PIXEL,
-  }
-  fillBox(graphics, box, COLORS.jeff)
-}
-
-const drawJacob = (graphics: Graphics, jacob: Player) => {
-  drawPlayer(graphics, jacob, COLORS.jacob)
-  const shield = shieldOf(jacob)
-  if (!shield) return
-  const front = jacob.facing > 0 ? shield.right : shield.left
-  const back = front - jacob.facing * 8 * PIXEL
-  const box = {
-    ...shield,
-    left: Math.min(front, back),
-    right: Math.max(front, back),
-  }
-  fillBox(graphics, box, COLORS.jacob)
-}
-
 export type View = Readonly<{
   /** Draws what lies between two worlds, a step apart: from 0 to 1. */
   draw: (previous: World, current: World, alpha: number) => void
+  react: (event: GameEvent) => void
+  /** Forgets what was going on, as the game starts over. */
+  reset: () => void
   /** Calls back before each drawing. */
   onFrame: (callback: () => void) => void
 }>
@@ -151,7 +65,7 @@ export const createView = async (level: Level): Promise<View> => {
   await Assets.load({ src: fontUrl, data: { family: FONT } })
   document.body.appendChild(app.canvas)
 
-  const width = VIEW_WIDTH / PIXEL
+  const width = VOID_WIDTH + VIEW_WIDTH / PIXEL
   const height = (level.rows.length * TILE) / PIXEL
 
   const text = (content: string, fontSize: number) =>
@@ -162,19 +76,27 @@ export const createView = async (level: Level): Promise<View> => {
     })
   const hints = text(`${HINTS.jeff}\n${HINTS.jacob}`, 18)
   hints.position.set(60, 110)
-  const moving = new Graphics()
-  const scenery = new Container()
-  scenery.addChild(drawLevel(level), hints, moving)
 
-  const edge = new Graphics().rect(0, 0, EDGE_WIDTH, height).fill(COLORS.edge)
+  const backdrop = createBackdrop(width, height, (level.columns * TILE) / PIXEL)
+  const props = new Graphics()
+  const shots = new Graphics()
+  const characters = createCharacters()
+  const scenery = new Container()
+  scenery.addChild(
+    props,
+    drawTerrain(level),
+    hints,
+    shots,
+    characters.container,
+  )
+  const theVoid = new Graphics()
   const ending = text("", 40)
   ending.anchor.set(0.5)
   ending.position.set(width / 2, height / 3)
 
-  const sky = new Graphics().rect(0, 0, width, height).fill(COLORS.sky)
   const mask = new Graphics().rect(0, 0, width, height).fill(0xffffff)
   const frame = new Container()
-  frame.addChild(sky, scenery, edge, ending, mask)
+  frame.addChild(backdrop.container, scenery, theVoid, ending, mask)
   frame.mask = mask
   app.stage.addChild(frame)
 
@@ -188,34 +110,66 @@ export const createView = async (level: Level): Promise<View> => {
     )
   }
 
+  /** Seconds that were drawn, all in all and since the game ended. */
+  let time = 0
+  let ended = 0
+  /** For each cannon by its place, from 1, as it fires, to 0. */
+  const recoils = new Map<number, number>()
+
   return {
     draw(previous, current, alphaNow) {
       fit()
+      const delta = app.ticker.deltaMS / 1000
+      time += delta
+      ended = current.outcome ? ended + delta : 0
       // Once the game has ended, nothing is on its way.
       const alpha = previous === current ? 1 : alphaNow
-      const camera = between(previous.camera, current.camera, alpha)
-      scenery.x = -camera / PIXEL
+      const camera = between(previous.camera, current.camera, alpha) / PIXEL
+      scenery.x = VOID_WIDTH - camera
+      backdrop.draw(camera, time)
+
+      props.clear()
+      for (const { x, y } of level.cannons) {
+        const recoil = Math.max(0, (recoils.get(x) ?? 0) - delta * 4)
+        recoils.set(x, recoil)
+        drawCannon(props, x / PIXEL, y / PIXEL, recoil)
+      }
+      drawFinish(props, level, time)
+      shots.clear()
+      for (const { x, y } of current.shots) {
+        const left = x + SHOT_SPEED * (1 - alpha)
+        drawShot(shots, left / PIXEL, y / PIXEL, time)
+      }
 
       const [jeff, jacob] = (["jeff", "jacob"] as const).map((who) =>
         playerBetween(previous.players[who], current.players[who], alpha),
       )
-      moving.clear()
-      for (const { x, y } of current.shots) {
-        const box = boxOfShot({ x: x + SHOT_SPEED * (1 - alpha), y })
-        fillBox(moving, box, COLORS.shot)
-      }
-      if (jeff.isPulled || jacob.isPulled) {
-        const middle = BODY_HEIGHT / 2
-        moving
-          .moveTo(jeff.x / PIXEL, (jeff.y - middle) / PIXEL)
-          .lineTo(jacob.x / PIXEL, (jacob.y - middle) / PIXEL)
-          .stroke({ width: 4, color: COLORS.arm })
-      }
-      drawJeff(moving, jeff)
-      drawJacob(moving, jacob)
+      const danger = ({ x }: Player) =>
+        Math.max(0, Math.min(1, 1 - (x / PIXEL - camera) / DANGER))
+      characters.draw({
+        jeff,
+        jacob,
+        outcome: current.outcome,
+        ended,
+        time,
+        delta,
+        isInDanger: { jeff: danger(jeff) > 0, jacob: danger(jacob) > 0 },
+      })
+      theVoid.clear()
+      const hunger = Math.max(danger(jeff), danger(jacob))
+      drawVoid(theVoid, VOID_WIDTH, height, time, hunger)
 
       const { outcome } = current
       ending.text = outcome ? `${message(outcome)}\nPress R to run again` : ""
+    },
+    react(event) {
+      characters.react(event)
+      if (event.kind === "fire") recoils.set(event.at.x, 1)
+    },
+    reset() {
+      characters.reset()
+      recoils.clear()
+      ended = 0
     },
     onFrame(callback) {
       app.ticker.add(callback)

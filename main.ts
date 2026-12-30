@@ -8,8 +8,13 @@ import { parseLevel } from "./src/sim/level"
 
 const level = parseLevel(FIRST_LEVEL, FIRST_SCROLL_SPEED)
 const view = await createView(level)
-const keyboard = createKeyboard({ onRestart: () => game.restart() })
-const game = createGame(level, keyboard.read)
+const keyboard = createKeyboard({
+  onRestart() {
+    game.restart()
+    view.reset()
+  },
+})
+const game = createGame(level, keyboard.read, view.react)
 const loop = createLoop({ step: game.step })
 
 view.onFrame(() => {
