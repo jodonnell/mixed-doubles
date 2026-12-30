@@ -10,7 +10,7 @@ const JUMP_SPEED = 9 * PIXEL
 const GRAVITY = PIXEL / 2
 const FALL_SPEED = 12 * PIXEL
 /** For how many steps after leaving the ground a player can still jump. */
-const LATE_JUMP_STEPS = 6
+export const LATE_JUMP_STEPS = 6
 /** For how many steps before landing a press of jump still counts. */
 const EARLY_JUMP_STEPS = 6
 
@@ -24,6 +24,8 @@ export type Player = Readonly<{
   facing: 1 | -1
   isGrounded: boolean
   isTransformed: boolean
+  /** On the way to the other player, who grabbed them. */
+  isPulled: boolean
   /** How many more steps a jump can start without ground. */
   lateJump: number
   /** How many more steps a press of jump counts. */
@@ -38,6 +40,7 @@ export const createPlayer = (start: Place, held: Buttons): Player => ({
   facing: 1,
   isGrounded: true,
   isTransformed: false,
+  isPulled: false,
   lateJump: LATE_JUMP_STEPS,
   earlyJump: 0,
   held,

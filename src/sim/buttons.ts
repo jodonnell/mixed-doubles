@@ -5,6 +5,8 @@ export type Buttons = Readonly<{
   jump: boolean
   /** While it is held, the player keeps their other form. */
   transform: boolean
+  /** Pulls the other player over. */
+  grab: boolean
 }>
 
 export const NO_BUTTONS: Buttons = {
@@ -12,4 +14,5 @@ export const NO_BUTTONS: Buttons = {
   right: false,
   jump: false,
   transform: false,
+  grab: false,
 }

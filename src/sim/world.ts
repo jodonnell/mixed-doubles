@@ -2,6 +2,7 @@ import { bridgeOf, moveJeff } from "./bridge"
 import { NO_BUTTONS, type Buttons } from "./buttons"
 import type { Level } from "./level"
 import { BODY_WIDTH, createPlayer, movePlayer, type Player } from "./player"
+import { movePulled, startPulled, startsPull } from "./pull"
 import { TILE } from "./units"
 
 /** How much of the level is in view. */
@@ -55,6 +56,20 @@ const findOutcome = (
   return isWon ? { isWon } : null
 }
 
+/** Marks the player whom the other one starts to pull. Of two who both do, it is Jeff who pulls. */
+const startPulls = (
+  { jeff, jacob }: Both<Player>,
+  buttons: Both<Buttons>,
+): Both<Player> => {
+  if (startsPull(jeff, jacob, buttons.jeff)) {
+    return { jeff, jacob: startPulled(jacob) }
+  }
+  if (startsPull(jacob, jeff, buttons.jacob)) {
+    return { jeff: startPulled(jeff), jacob }
+  }
+  return { jeff, jacob }
+}
+
 export const stepWorld = (
   level: Level,
   world: World,
@@ -62,13 +77,13 @@ export const stepWorld = (
 ): World => {
   if (world.outcome) return world
   const camera = world.camera + level.scrollSpeed
-  const jeff = moveJeff(level, world.players.jeff, buttons.jeff)
-  const jacob = movePlayer(
-    level,
-    world.players.jacob,
-    buttons.jacob,
-    bridgeOf(jeff),
-  )
+  const before = startPulls(world.players, buttons)
+  const jeff = before.jeff.isPulled
+    ? movePulled(before.jeff, before.jacob, buttons.jeff)
+    : moveJeff(level, before.jeff, buttons.jeff)
+  const jacob = before.jacob.isPulled
+    ? movePulled(before.jacob, before.jeff, buttons.jacob)
+    : movePlayer(level, before.jacob, buttons.jacob, bridgeOf(jeff))
   const next: World = {
     ...world,
     camera,
