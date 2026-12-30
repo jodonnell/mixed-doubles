@@ -1,3 +1,4 @@
+import type { Box } from "./box"
 import type { Buttons } from "./buttons"
 import { isSolid, type Level, type Place } from "./level"
 import { PIXEL, TILE } from "./units"
@@ -52,6 +53,13 @@ export const createPlayer = (start: Place, held: Buttons): Player => ({
   held,
 })
 
+export const bodyOf = ({ x, y }: Player): Box => ({
+  left: x - BODY_WIDTH / 2,
+  right: x + BODY_WIDTH / 2,
+  top: y - BODY_HEIGHT,
+  bottom: y,
+})
+
 /** Something to stand on that isn't in the way from below or from the side. */
 export type Ledge = Readonly<{ left: number; right: number; y: number }>
 
@@ -75,6 +83,23 @@ const moveX = (level: Level, player: Player, by: number): number => {
   )
   if (!isBlocked) return x
   return (by > 0 ? column : column + 1) * TILE - side
+}
+
+/** Whether there is something right under a player's feet. */
+export const isSupported = (
+  level: Level,
+  player: Player,
+  ledge: Ledge | null,
+): boolean => {
+  const { left, right, bottom } = bodyOf(player)
+  const isOnLedge =
+    ledge?.y === bottom && right > ledge.left && left < ledge.right
+  return (
+    isOnLedge ||
+    tilesFrom(left, right).some((column) =>
+      isSolid(level, column, Math.floor(bottom / TILE)),
+    )
+  )
 }
 
 /** Moves up or down, up to the first ceiling, floor or ledge. */
@@ -142,6 +167,12 @@ const nextSpeedY = (
   const speedY = Math.min(FALL_SPEED, player.speedY + GRAVITY)
   return isHeld ? speedY : Math.max(-SHORT_JUMP_SPEED, speedY)
 }
+
+/** Carried along by what they stand on, unless a wall is in the way. */
+export const carry = (level: Level, player: Player, by: number): Player => ({
+  ...player,
+  x: moveX(level, player, by),
+})
 
 /** One step of running, jumping and falling. */
 export const movePlayer = (

@@ -1,10 +1,11 @@
+import { groundOf, stepBlocks, type Blocks } from "./blocks"
 import { bridgeOf, moveJeff } from "./bridge"
 import { overlaps } from "./box"
 import { NO_BUTTONS, type Buttons } from "./buttons"
-import type { Level } from "./level"
-import { BODY_HEIGHT, BODY_WIDTH, createPlayer, type Player } from "./player"
+import type { Level, Place } from "./level"
+import { bodyOf, BODY_WIDTH, carry, createPlayer, type Player } from "./player"
 import { movePulled, startPulled, startsPull } from "./pull"
-import { moveJacob, shieldOf } from "./shield"
+import { moveJacob, shieldOf, stepOf } from "./shield"
 import { boxOfShot, moveShots, type Shot } from "./shots"
 import { TILE } from "./units"
 
@@ -34,20 +35,46 @@ export type World = Readonly<{
   camera: number
   players: Both<Player>
   shots: readonly Shot[]
+  blocks: Blocks
+  /** The last one that both reached, by its place in the level's list. */
+  checkpoint: number | null
   /** Missing while the game goes on. */
   outcome: Outcome | null
 }>
 
-export const createWorld = (level: Level): World => ({
-  step: 0,
-  camera: 0,
-  players: {
-    jeff: createPlayer(level.jeffStart, NO_BUTTONS),
-    jacob: createPlayer(level.jacobStart, NO_BUTTONS),
-  },
-  shots: [],
-  outcome: null,
-})
+/** How far into the view players are who start at a checkpoint. */
+const START_AHEAD = 5 * TILE
+
+/** The start of a game: that of the level, or a checkpoint. */
+export const createWorld = (
+  level: Level,
+  checkpoint: number | null = null,
+): World => {
+  const at = checkpoint === null ? null : level.checkpoints[checkpoint]
+  const start = (place: Place, aside: number) =>
+    createPlayer(at ? { x: at.x + aside, y: at.y } : place, NO_BUTTONS)
+  return {
+    step: 0,
+    camera: at ? Math.max(0, at.x - START_AHEAD) : 0,
+    players: {
+      jeff: start(level.jeffStart, -TILE / 2),
+      jacob: start(level.jacobStart, TILE / 2),
+    },
+    shots: [],
+    blocks: { crumbs: [], openGates: "" },
+    checkpoint,
+    outcome: null,
+  }
+}
+
+const findCheckpoint = (
+  level: Level,
+  { players, checkpoint }: World,
+): number | null => {
+  const behind = Math.min(players.jeff.x, players.jacob.x)
+  const reached = level.checkpoints.findLastIndex(({ x }) => behind >= x)
+  return reached > (checkpoint ?? -1) ? reached : checkpoint
+}
 
 /** It never stops or goes back. */
 const moveCamera = (level: Level, { camera, players }: World): number =>
@@ -65,12 +92,7 @@ const keepInView = (player: Player, camera: number): Player => ({
 /** A bridge lies under the shots, and nothing hits a player who is being pulled. */
 const isHit = (who: Who, player: Player, shots: readonly Shot[]): boolean => {
   if (player.isPulled || (who === "jeff" && player.isTransformed)) return false
-  const body = {
-    left: player.x - BODY_WIDTH / 2,
-    right: player.x + BODY_WIDTH / 2,
-    top: player.y - BODY_HEIGHT,
-    bottom: player.y,
-  }
+  const body = bodyOf(player)
   return shots.some((shot) => overlaps(boxOfShot(shot), body))
 }
 
@@ -114,16 +136,22 @@ export const stepWorld = (
 ): World => {
   if (world.outcome) return world
   const camera = moveCamera(level, world)
+  const ground = groundOf(level, world.blocks)
   const before = startPulls(world.players, buttons)
+  const jacobsStep = stepOf(before.jacob)
+  const isCarried = before.jeff.isGrounded && before.jeff.y === jacobsStep?.y
+  const jeffCarried = isCarried
+    ? carry(ground, before.jeff, before.jacob.speedX)
+    : before.jeff
   const jeff = before.jeff.isPulled
     ? movePulled(before.jeff, before.jacob, buttons.jeff)
-    : moveJeff(level, before.jeff, buttons.jeff)
+    : moveJeff(ground, jeffCarried, buttons.jeff, jacobsStep)
   const jacob = before.jacob.isPulled
     ? movePulled(before.jacob, before.jeff, buttons.jacob)
-    : moveJacob(level, before.jacob, buttons.jacob, bridgeOf(jeff))
+    : moveJacob(ground, before.jacob, buttons.jacob, bridgeOf(jeff))
   const step = world.step + 1
   const shield = shieldOf(jacob)
-  const shots = moveShots(level, world.shots, step, {
+  const shots = moveShots(ground, world.shots, step, {
     left: camera,
     right: camera + VIEW_WIDTH,
   }).filter((shot) => !shield || !overlaps(boxOfShot(shot), shield))
@@ -132,10 +160,15 @@ export const stepWorld = (
     step,
     camera,
     shots,
+    blocks: stepBlocks(level, world.blocks, [jeff, jacob]),
     players: {
       jeff: keepInView(jeff, camera),
       jacob: keepInView(jacob, camera),
     },
   }
-  return { ...next, outcome: findOutcome(level, next) }
+  return {
+    ...next,
+    checkpoint: findCheckpoint(level, next),
+    outcome: findOutcome(level, next),
+  }
 }

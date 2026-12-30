@@ -1,6 +1,12 @@
 import type { Buttons } from "./buttons"
 import type { Level } from "./level"
-import { BODY_WIDTH, movePlayer, type Ledge, type Player } from "./player"
+import {
+  BODY_WIDTH,
+  isSupported,
+  movePlayer,
+  type Ledge,
+  type Player,
+} from "./player"
 import { TILE } from "./units"
 
 /** It spans a pit of five tiles, even if Jeff isn't right at the edge. */
@@ -23,7 +29,8 @@ export const moveJeff = (
   level: Level,
   jeff: Player,
   buttons: Buttons,
+  ledge: Ledge | null,
 ): Player =>
-  buttons.transform && jeff.isGrounded
+  buttons.transform && jeff.isGrounded && isSupported(level, jeff, ledge)
     ? { ...jeff, speedX: 0, isTransformed: true, held: buttons }
-    : movePlayer(level, jeff, buttons, null)
+    : movePlayer(level, jeff, buttons, ledge)

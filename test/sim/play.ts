@@ -9,9 +9,13 @@ export type Held = Readonly<{
 }>
 
 /** A level, and its world as it goes on. It scrolls only if told to. */
-export const play = (rows: readonly string[], scrollSpeed = 0) => {
+export const play = (
+  rows: readonly string[],
+  scrollSpeed = 0,
+  checkpoint: number | null = null,
+) => {
   const level: Level = parseLevel(rows, scrollSpeed)
-  let world: World = createWorld(level)
+  let world: World = createWorld(level, checkpoint)
   const step = (held: Held = {}) => {
     world = stepWorld(level, world, {
       jeff: { ...NO_BUTTONS, ...held.jeff },
