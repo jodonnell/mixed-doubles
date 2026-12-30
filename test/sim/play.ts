@@ -8,9 +8,9 @@ export type Held = Readonly<{
   jacob?: Partial<Buttons>
 }>
 
-/** A level, and its world as it goes on. */
-export const play = (rows: readonly string[]) => {
-  const level: Level = parseLevel(rows)
+/** A level, and its world as it goes on. It scrolls only if told to. */
+export const play = (rows: readonly string[], scrollSpeed = 0) => {
+  const level: Level = parseLevel(rows, scrollSpeed)
   let world: World = createWorld(level)
   const step = (held: Held = {}) => {
     world = stepWorld(level, world, {

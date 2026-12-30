@@ -1,0 +1,75 @@
+import { describe, expect, it } from "vitest"
+import { BODY_WIDTH } from "@/src/sim/player"
+import { PIXEL, TILE } from "@/src/sim/units"
+import { VIEW_WIDTH } from "@/src/sim/world"
+import { play } from "./play"
+
+const WIDE = "............................"
+const FLOOR = "############################"
+const OPEN = [WIDE, "...A..G.....................", FLOOR]
+
+describe("scrolling", () => {
+  it("moves the view on by itself", () => {
+    const game = play(OPEN, PIXEL)
+    game.hold(10)
+    expect(game.world.camera).toBe(10 * PIXEL)
+  })
+
+  it("holds players back at the right edge", () => {
+    const game = play(OPEN)
+    game.hold(400, { jacob: { right: true } })
+    expect(game.world.players.jacob.x + BODY_WIDTH / 2).toBe(VIEW_WIDTH)
+  })
+})
+
+describe("losing", () => {
+  it("happens when either player touches the left edge", () => {
+    const game = play(OPEN, PIXEL)
+    game.until(({ outcome }) => outcome !== null, { jacob: { right: true } })
+    expect(game.world.outcome).toEqual({
+      isWon: false,
+      who: "jeff",
+      how: "edge",
+    })
+    expect(game.world.players.jeff.x - BODY_WIDTH / 2).toBeLessThanOrEqual(
+      game.world.camera,
+    )
+  })
+
+  it("happens when a player falls out of the level", () => {
+    const game = play([
+      WIDE,
+      "...A..G.....................",
+      "#######.....................",
+    ])
+    game.until(({ outcome }) => outcome !== null, { jacob: { right: true } })
+    expect(game.world.outcome).toEqual({
+      isWon: false,
+      who: "jacob",
+      how: "fall",
+    })
+  })
+})
+
+describe("winning", () => {
+  const FINISH = [WIDE, "...A..G...F.................", FLOOR]
+
+  it("takes both players past the finish", () => {
+    const game = play(FINISH)
+    game.until(({ players }) => players.jacob.x > 12 * TILE, {
+      jacob: { right: true },
+    })
+    expect(game.world.outcome).toBeNull()
+    game.until(({ outcome }) => outcome !== null, { jeff: { right: true } })
+    expect(game.world.outcome).toEqual({ isWon: true })
+  })
+
+  it("ends the game: nothing happens any more", () => {
+    const game = play(FINISH, PIXEL / 2)
+    const held = { jeff: { right: true }, jacob: { right: true } }
+    game.until(({ outcome }) => outcome !== null, held)
+    const end = game.world
+    game.hold(10, held)
+    expect(game.world).toEqual(end)
+  })
+})
