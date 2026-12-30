@@ -11,6 +11,12 @@ import { TILE } from "./units"
 /** How much of the level is in view. */
 export const VIEW_WIDTH = 20 * TILE
 
+/**
+ * How far into the view the player behind can get before it hurries along. Else
+ * its right edge would hold players back in the middle of a jump.
+ */
+const FAR_AHEAD = 0.5 * VIEW_WIDTH
+
 /** One of something for each player. */
 export type Both<T> = Readonly<{ jeff: T; jacob: T }>
 type Who = keyof Both<unknown>
@@ -42,6 +48,13 @@ export const createWorld = (level: Level): World => ({
   shots: [],
   outcome: null,
 })
+
+/** It never stops or goes back. */
+const moveCamera = (level: Level, { camera, players }: World): number =>
+  Math.max(
+    camera + level.scrollSpeed,
+    Math.min(players.jeff.x, players.jacob.x) - FAR_AHEAD,
+  )
 
 /** Nobody can run ahead of the view. */
 const keepInView = (player: Player, camera: number): Player => ({
@@ -100,7 +113,7 @@ export const stepWorld = (
   buttons: Both<Buttons>,
 ): World => {
   if (world.outcome) return world
-  const camera = world.camera + level.scrollSpeed
+  const camera = moveCamera(level, world)
   const before = startPulls(world.players, buttons)
   const jeff = before.jeff.isPulled
     ? movePulled(before.jeff, before.jacob, buttons.jeff)

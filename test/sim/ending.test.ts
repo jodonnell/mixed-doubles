@@ -15,6 +15,20 @@ describe("scrolling", () => {
     expect(game.world.camera).toBe(10 * PIXEL)
   })
 
+  it("hurries to keep up when both players are far ahead", () => {
+    const game = play(OPEN)
+    game.hold(200, { jeff: { right: true }, jacob: { right: true } })
+    const { camera, players } = game.world
+    expect(camera).toBeGreaterThan(0)
+    expect(players.jacob.x + BODY_WIDTH / 2).toBeLessThan(camera + VIEW_WIDTH)
+  })
+
+  it("doesn't leave a player behind for one who runs ahead", () => {
+    const game = play(OPEN)
+    game.hold(200, { jacob: { right: true } })
+    expect(game.world.camera).toBe(0)
+  })
+
   it("holds players back at the right edge", () => {
     const game = play(OPEN)
     game.hold(400, { jacob: { right: true } })
