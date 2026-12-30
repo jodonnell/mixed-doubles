@@ -1,6 +1,6 @@
 import "./style.css"
 import type { Result } from "./src/draw/endCard"
-import { createView } from "./src/draw/view"
+import { createView, dangerOf } from "./src/draw/view"
 import { createControls } from "./src/session/controls"
 import { findEvents, type GameEvent } from "./src/session/events"
 import { createGame } from "./src/session/game"
@@ -9,6 +9,8 @@ import { createLoop } from "./src/session/loop"
 import { createRecord } from "./src/session/record"
 import { createReplay, type Replay } from "./src/session/replay"
 import { countScore, NO_SCORE } from "./src/session/score"
+import { createMusic } from "./src/sound/music"
+import { createSpeaker } from "./src/sound/speaker"
 import { createSounds } from "./src/sound/sounds"
 import { FIRST_LEVEL, FIRST_SCROLL_SPEED } from "./src/sim/firstLevel"
 import { parseLevel } from "./src/sim/level"
@@ -18,7 +20,9 @@ const SECONDS_TO_REPLAY = 1.8
 
 const level = parseLevel(FIRST_LEVEL, FIRST_SCROLL_SPEED)
 const view = await createView(level)
-const sounds = createSounds()
+const speaker = createSpeaker()
+const sounds = createSounds(speaker)
+const music = createMusic(speaker)
 const record = createRecord(localStorage)
 
 let score = NO_SCORE
@@ -57,12 +61,24 @@ const onStart = () => (result ? restart() : setPaused(!isPaused))
 
 const keyboard = createKeyboard({
   onRestart: restart,
-  onMute: sounds.toggleMute,
+  onMute: speaker.toggleMute,
   onPause: () => !result && setPaused(!isPaused),
 })
 const controls = createControls(keyboard, onStart)
 const game = createGame(level, controls.read, onEvent)
 const loop = createLoop({ step: game.step })
+
+/** Rises on the way to the finish, and as the void comes close. */
+const tension = () => {
+  const { camera, players } = game.current()
+  if (game.isWaiting() || result) return 0
+  const danger = Math.max(
+    dangerOf(players.jeff, camera),
+    dangerOf(players.jacob, camera),
+  )
+  const progress = level.finish ? camera / level.finish : 0
+  return Math.min(1, 0.2 + progress * 0.4 + danger * 0.8)
+}
 
 const advanceReplay = (delta: number) => {
   if (!result || result.outcome.isWon) return
@@ -80,6 +96,8 @@ view.onFrame((delta) => {
   controls.poll()
   loop.advance()
   advanceReplay(delta)
+  music.play(tension(), delta)
+  music.muffle(isPaused || (result !== null && !result.outcome.isWon))
   const shown = replay ?? { ...game, alpha: loop.alpha }
   view.draw({
     previous: shown.previous(),

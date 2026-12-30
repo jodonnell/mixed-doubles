@@ -1,5 +1,6 @@
 import type { GameEvent } from "@/src/session/events"
 import type { Who } from "@/src/sim/world"
+import type { Speaker } from "./speaker"
 
 type Tone = Readonly<{
   /** In hertz, at the start and the end. */
@@ -14,31 +15,13 @@ type Tone = Readonly<{
 
 export type Sounds = Readonly<{
   react: (event: GameEvent) => void
-  toggleMute: () => void
 }>
 
-const VOLUME = 0.35
 /** Jacob sounds lower than Jeff, so that each is known by ear. */
 const PITCH: Record<Who, number> = { jeff: 1.25, jacob: 0.9 }
 
 /** Sounds that are made as they are needed, so there are no files to load. */
-export const createSounds = (): Sounds => {
-  let isMuted = false
-  let audio: { context: AudioContext; output: GainNode } | null = null
-
-  /** Browsers allow sound only once a key was pressed, so it isn't made before. */
-  const start = () => {
-    if (!audio) {
-      const context = new AudioContext()
-      const output = context.createGain()
-      output.gain.value = isMuted ? 0 : VOLUME
-      output.connect(context.destination)
-      audio = { context, output }
-    }
-    if (audio.context.state === "suspended") void audio.context.resume()
-    return audio
-  }
-
+export const createSounds = ({ start }: Speaker): Sounds => {
   /** Swells at once, and fades out. */
   const fade = (volume: number, at: number, seconds: number): GainNode => {
     const { context, output } = start()
@@ -128,6 +111,9 @@ export const createSounds = (): Sounds => {
         case "arrive":
           tone({ from: 700, to: 1100, seconds: 0.07, volume: 0.5 })
           break
+        case "clutch":
+          tune([784, 1047, 1319, 1568], 0.06, "square")
+          break
         case "fire":
           tone({ from: 160, to: 45, seconds: 0.2, volume: 0.6 })
           hiss(800, 0.16, 0.35)
@@ -145,10 +131,6 @@ export const createSounds = (): Sounds => {
           tune([523, 659, 784, 1047], 0.12, "triangle")
           break
       }
-    },
-    toggleMute() {
-      isMuted = !isMuted
-      if (audio) audio.output.gain.value = isMuted ? 0 : VOLUME
     },
   }
 }
