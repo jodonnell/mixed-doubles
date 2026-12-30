@@ -78,6 +78,13 @@ describe("grabbing the other player", () => {
     expect(game.world.players.jacob.isPulled).toBe(false)
   })
 
+  it("can be done from behind the shield", () => {
+    const game = play(["............", "A.....G.....", "############"])
+    game.step({ jacob: { transform: true } })
+    game.step({ jacob: { transform: true, grab: true } })
+    expect(game.world.players.jeff.isPulled).toBe(true)
+  })
+
   it("happens once for each press", () => {
     const game = crossed()
     const held = { jacob: { grab: true } }

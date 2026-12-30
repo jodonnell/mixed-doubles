@@ -20,7 +20,6 @@ export const startsPull = (
   buttons.grab &&
   !player.held.grab &&
   player.isGrounded &&
-  !player.isTransformed &&
   !player.isPulled &&
   !other.isPulled &&
   distance(player, other) <= REACH

@@ -84,7 +84,8 @@ const startPulls = (
   { jeff, jacob }: Both<Player>,
   buttons: Both<Buttons>,
 ): Both<Player> => {
-  if (startsPull(jeff, jacob, buttons.jeff)) {
+  // A bridge has no hands. Jacob has one free behind his shield.
+  if (!jeff.isTransformed && startsPull(jeff, jacob, buttons.jeff)) {
     return { jeff, jacob: startPulled(jacob) }
   }
   if (startsPull(jacob, jeff, buttons.jacob)) {
