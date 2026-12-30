@@ -8,6 +8,7 @@ import { PIXEL, TILE } from "@/src/sim/units"
 import { VIEW_WIDTH, type Outcome, type Who, type World } from "@/src/sim/world"
 import { createBackdrop } from "./backdrop"
 import { createCharacters } from "./characters"
+import { createEffects } from "./effects"
 import { drawCannon, drawFinish, drawShot, drawVoid } from "./props"
 import { drawTerrain } from "./terrain"
 
@@ -45,7 +46,8 @@ const playerBetween = (from: Player, to: Player, alpha: number): Player => ({
 export type View = Readonly<{
   /** Draws what lies between two worlds, a step apart: from 0 to 1. */
   draw: (previous: World, current: World, alpha: number) => void
-  react: (event: GameEvent) => void
+  /** Shows what just happened, given the world after it. */
+  react: (event: GameEvent, world: World) => void
   /** Forgets what was going on, as the game starts over. */
   reset: () => void
   /** Calls back before each drawing. */
@@ -81,6 +83,7 @@ export const createView = async (level: Level): Promise<View> => {
   const props = new Graphics()
   const shots = new Graphics()
   const characters = createCharacters()
+  const effects = createEffects()
   const scenery = new Container()
   scenery.addChild(
     props,
@@ -88,6 +91,7 @@ export const createView = async (level: Level): Promise<View> => {
     hints,
     shots,
     characters.container,
+    effects.graphics,
   )
   const theVoid = new Graphics()
   const ending = text("", 40)
@@ -125,7 +129,8 @@ export const createView = async (level: Level): Promise<View> => {
       // Once the game has ended, nothing is on its way.
       const alpha = previous === current ? 1 : alphaNow
       const camera = between(previous.camera, current.camera, alpha) / PIXEL
-      scenery.x = VOID_WIDTH - camera
+      const shaken = effects.draw(delta)
+      scenery.position.set(VOID_WIDTH - camera + shaken.x, shaken.y)
       backdrop.draw(camera, time)
 
       props.clear()
@@ -162,12 +167,14 @@ export const createView = async (level: Level): Promise<View> => {
       const { outcome } = current
       ending.text = outcome ? `${message(outcome)}\nPress R to run again` : ""
     },
-    react(event) {
+    react(event, world) {
       characters.react(event)
+      effects.react(event, world)
       if (event.kind === "fire") recoils.set(event.at.x, 1)
     },
     reset() {
       characters.reset()
+      effects.reset()
       recoils.clear()
       ended = 0
     },

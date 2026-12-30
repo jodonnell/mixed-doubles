@@ -14,7 +14,9 @@ const keyboard = createKeyboard({
     view.reset()
   },
 })
-const game = createGame(level, keyboard.read, view.react)
+const game = createGame(level, keyboard.read, (event) =>
+  view.react(event, game.current()),
+)
 const loop = createLoop({ step: game.step })
 
 view.onFrame(() => {
