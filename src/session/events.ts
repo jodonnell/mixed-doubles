@@ -1,7 +1,9 @@
 import { overlaps } from "@/src/sim/box"
-import type { Place } from "@/src/sim/level"
+import { isSolid, type Level, type Place } from "@/src/sim/level"
 import { shieldOf } from "@/src/sim/shield"
 import { boxOfShot, SHOT_SPEED } from "@/src/sim/shots"
+import { TILE } from "@/src/sim/units"
+import type { Player } from "@/src/sim/player"
 import type { Outcome, Who, World } from "@/src/sim/world"
 
 /** Something to see or hear. The game itself doesn't need it. */
@@ -10,6 +12,8 @@ export type GameEvent =
       kind: "jump" | "land" | "transform" | "revert" | "pull" | "arrive"
       who: Who
     }>
+  /** `who` pulled the other one over just in time. */
+  | Readonly<{ kind: "clutch"; who: Who }>
   | Readonly<{ kind: "fire" | "block"; at: Place }>
   | (Readonly<{ kind: "lose" }> & Omit<Outcome & { isWon: false }, "isWon">)
   | Readonly<{ kind: "win" }>
@@ -46,6 +50,26 @@ const shotEvents = (before: World, after: World): GameEvent[] => {
   ]
 }
 
+/** Whether a player was about to be lost: over a pit, or almost at the left edge. */
+const isInTrouble = (level: Level, player: Player, camera: number) => {
+  if (player.x - camera < 1.5 * TILE) return true
+  if (player.isGrounded || player.speedY <= 0) return false
+  const column = Math.floor(player.x / TILE)
+  return !level.rows.some(
+    (_, row) => row * TILE >= player.y && isSolid(level, column, row),
+  )
+}
+
+const clutchEvents = (level: Level, before: World, after: World): GameEvent[] =>
+  (["jeff", "jacob"] as const)
+    .filter(
+      (who) =>
+        after.players[who].isPulled &&
+        !before.players[who].isPulled &&
+        isInTrouble(level, before.players[who], before.camera),
+    )
+    .map((who) => ({ kind: "clutch", who: who === "jeff" ? "jacob" : "jeff" }))
+
 const endEvents = (before: World, { outcome }: World): GameEvent[] => {
   if (before.outcome || !outcome) return []
   if (outcome.isWon) return [{ kind: "win" }]
@@ -53,12 +77,17 @@ const endEvents = (before: World, { outcome }: World): GameEvent[] => {
 }
 
 /** What happened in a step, worked out from the worlds before and after it. */
-export const findEvents = (before: World, after: World): GameEvent[] =>
+export const findEvents = (
+  level: Level,
+  before: World,
+  after: World,
+): GameEvent[] =>
   before === after
     ? []
     : [
         ...playerEvents(before, after, "jeff"),
         ...playerEvents(before, after, "jacob"),
+        ...clutchEvents(level, before, after),
         ...shotEvents(before, after),
         ...endEvents(before, after),
       ]

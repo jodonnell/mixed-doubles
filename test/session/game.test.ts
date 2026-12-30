@@ -16,6 +16,42 @@ describe("a game", () => {
     expect(game.current().players.jeff.x).toBeGreaterThan(first.players.jeff.x)
   })
 
+  it("waits until somebody presses a button", () => {
+    let right = false
+    const game = createGame(level, () => ({
+      jeff: { ...NO_BUTTONS, right },
+      jacob: NO_BUTTONS,
+    }))
+    const start = game.current()
+    game.step()
+    expect(game.isWaiting()).toBe(true)
+    expect(game.current()).toBe(start)
+    right = true
+    game.step()
+    right = false
+    game.step()
+    expect(game.isWaiting()).toBe(false)
+    expect(game.current().step).toBe(2)
+    game.restart()
+    expect(game.isWaiting()).toBe(true)
+  })
+
+  it("remembers its last steps, up to the ending", () => {
+    const pit = parseLevel(["......", "A.G...", "#....."], 0)
+    const game = createGame(pit, read)
+    while (!game.current().outcome) game.step()
+    const end = game.current()
+    for (let i = 0; i < 10; i += 1) game.step()
+    const history = game.history()
+    expect(history.at(-1)).toBe(end)
+    expect(history.filter(({ outcome }) => outcome)).toHaveLength(1)
+    history
+      .slice(1)
+      .forEach((world, i) => expect(world.step).toBe(history[i].step + 1))
+    game.restart()
+    expect(game.history()).toHaveLength(1)
+  })
+
   it("starts over at once", () => {
     const game = createGame(level, read)
     const start = game.current()

@@ -2,7 +2,8 @@ import { Container } from "pixi.js"
 import { isSolid, type Level } from "@/src/sim/level"
 import { PIXEL, TILE } from "@/src/sim/units"
 import { COLORS } from "./palette"
-import { board, line, words } from "./words"
+import { createLogo } from "./logo"
+import { board, line } from "./words"
 
 const SIDE = TILE / PIXEL
 /** From how many tiles a pit takes a bridge. */
@@ -21,17 +22,21 @@ const findWidePit = (level: Level): { left: number; right: number } | null => {
   return null
 }
 
+export type Signs = Readonly<{
+  container: Container
+  draw: (time: number) => void
+}>
+
 /** The name, the keys, and help at the first of each obstacle. They are in the level. */
-export const createSigns = (level: Level): Container => {
+export const createSigns = (level: Level): Signs => {
   const signs = new Container()
   const add = (sign: Container, x: number, y: number) => {
     sign.position.set(x, y)
     signs.addChild(sign)
   }
 
-  const title = words("SHAPE HAPPENS", 58, COLORS.jeffHat, 10)
-  title.anchor.set(0.5)
-  add(title, 480, 58)
+  const logo = createLogo()
+  add(logo.container, 480, 58)
   const jeff = board(
     [line("Jeff [A] [D] run [W] jump"), line("hold [S] bridge [E] pull Jacob")],
     COLORS.jeff,
@@ -53,5 +58,5 @@ export const createSigns = (level: Level): Container => {
     const sign = board([line("Jacob: hold [↓]")], COLORS.jacob)
     add(sign, cannon.x / PIXEL - 7 * SIDE, 270)
   }
-  return signs
+  return { container: signs, draw: logo.draw }
 }

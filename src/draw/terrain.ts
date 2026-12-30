@@ -119,3 +119,42 @@ export const drawTerrain = (level: Level): Graphics => {
   })
   return graphics
 }
+
+const LANTERN_EVERY = 5
+
+/** The inside of tunnels: a wall at the back, and lanterns from the ceiling. */
+export const drawTunnels = (level: Level): Graphics => {
+  const graphics = new Graphics()
+  const wall = (column: number, row: number) =>
+    graphics
+      .rect(column * SIDE, row * SIDE, SIDE + 0.5, SIDE + 0.5)
+      .fill({ color: COLORS.void, alpha: 0.62 })
+  const tunnels = Array.from({ length: level.columns }, (_, column) => ({
+    column,
+    rows: level.rows.flatMap((_row, row) =>
+      isSolid(level, column, row) ? [] : [row],
+    ),
+  })).filter(({ column }) => isSolid(level, column, 0))
+  for (const { column, rows } of tunnels) {
+    rows.forEach((row) => wall(column, row))
+  }
+  for (const { column, rows } of tunnels) {
+    if (column % LANTERN_EVERY !== 2) continue
+    const x = (column + 0.5) * SIDE
+    const y = rows[0] * SIDE
+    for (const [radius, alpha] of [
+      [92, 0.07],
+      [58, 0.1],
+      [30, 0.2],
+    ]) {
+      graphics.circle(x, y + 22, radius).fill({ color: COLORS.shotGlow, alpha })
+    }
+    graphics
+      .rect(x - 1, y, 2, 14)
+      .fill(COLORS.metalLight)
+      .roundRect(x - 6, y + 13, 12, 16, 4)
+      .fill(COLORS.sun)
+      .stroke({ width: 2, color: COLORS.ink })
+  }
+  return graphics
+}

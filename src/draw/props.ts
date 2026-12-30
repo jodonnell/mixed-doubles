@@ -1,6 +1,7 @@
 import type { Graphics } from "pixi.js"
-import type { Level } from "@/src/sim/level"
-import { PIXEL } from "@/src/sim/units"
+import { isSolid, type Level } from "@/src/sim/level"
+import type { Player } from "@/src/sim/player"
+import { PIXEL, TILE } from "@/src/sim/units"
 import { COLORS } from "./palette"
 
 /** `recoil` goes from 1, as it fires, to 0. */
@@ -135,4 +136,23 @@ export const drawVoid = (
       .ellipse(x + 3, y, 3, open * 0.75)
       .fill(COLORS.void)
   }
+}
+
+/** It lies on the ground under a player, and is smaller the higher they are. */
+export const drawShadow = (
+  graphics: Graphics,
+  level: Level,
+  player: Player,
+) => {
+  if (player.isTransformed && player.isGrounded) return
+  const column = Math.floor(player.x / TILE)
+  const row = level.rows.findIndex(
+    (_, each) => each * TILE >= player.y - 1 && isSolid(level, column, each),
+  )
+  if (row < 0) return
+  const height = Math.max(0, row * TILE - player.y) / PIXEL
+  const size = Math.max(0.3, 1 - height / 160)
+  graphics
+    .ellipse(player.x / PIXEL, (row * TILE) / PIXEL + 3, 17 * size, 4 * size)
+    .fill({ color: COLORS.ink, alpha: 0.35 * size })
 }

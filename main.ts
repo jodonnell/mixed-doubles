@@ -1,34 +1,95 @@
 import "./style.css"
+import type { Result } from "./src/draw/endCard"
 import { createView } from "./src/draw/view"
-import { countBlame, NO_BLAME } from "./src/session/blame"
+import { createControls } from "./src/session/controls"
+import { findEvents, type GameEvent } from "./src/session/events"
 import { createGame } from "./src/session/game"
 import { createKeyboard } from "./src/session/keyboard"
 import { createLoop } from "./src/session/loop"
+import { createRecord } from "./src/session/record"
+import { createReplay, type Replay } from "./src/session/replay"
+import { countScore, NO_SCORE } from "./src/session/score"
 import { createSounds } from "./src/sound/sounds"
 import { FIRST_LEVEL, FIRST_SCROLL_SPEED } from "./src/sim/firstLevel"
 import { parseLevel } from "./src/sim/level"
 
+/** For how long a loss is seen as it happened, before its replay. */
+const SECONDS_TO_REPLAY = 1.8
+
 const level = parseLevel(FIRST_LEVEL, FIRST_SCROLL_SPEED)
 const view = await createView(level)
 const sounds = createSounds()
-const keyboard = createKeyboard({
-  onMute: sounds.toggleMute,
-  onRestart() {
-    game.restart()
-    view.reset()
-  },
-})
-let blame = NO_BLAME
-const game = createGame(level, keyboard.read, (event) => {
-  blame = countBlame(blame, event)
+const record = createRecord(localStorage)
+
+let score = NO_SCORE
+let result: Result | null = null
+let sinceResult = 0
+let replay: Replay | null = null
+let isPaused = false
+
+const finish = () => {
+  const { outcome, step } = game.current()
+  if (!outcome) return
+  const isRecord = outcome.isWon && record.offer(step)
+  result = { outcome, steps: step, best: record.best(), isRecord, score }
+}
+const onEvent = (event: GameEvent) => {
+  score = countScore(score, event)
   view.react(event, game.current())
   sounds.react(event)
+  if (event.kind === "win" || event.kind === "lose") finish()
+}
+const setPaused = (paused: boolean) => {
+  isPaused = paused
+  if (paused) loop.stop()
+  else loop.start()
+}
+const restart = () => {
+  game.restart()
+  view.reset()
+  result = null
+  replay = null
+  sinceResult = 0
+  if (isPaused) setPaused(false)
+}
+/** Start on a gamepad does what is wanted at the time. */
+const onStart = () => (result ? restart() : setPaused(!isPaused))
+
+const keyboard = createKeyboard({
+  onRestart: restart,
+  onMute: sounds.toggleMute,
+  onPause: () => !result && setPaused(!isPaused),
 })
+const controls = createControls(keyboard, onStart)
+const game = createGame(level, controls.read, onEvent)
 const loop = createLoop({ step: game.step })
 
-view.onFrame(() => {
+const advanceReplay = (delta: number) => {
+  if (!result || result.outcome.isWon) return
+  sinceResult += delta
+  if (sinceResult < SECONDS_TO_REPLAY) return
+  replay ??= createReplay(game.history(), (previous, current) =>
+    findEvents(level, previous, current).forEach((event) =>
+      view.react(event, current),
+    ),
+  )
+  replay.advance(delta)
+}
+
+view.onFrame((delta) => {
+  controls.poll()
   loop.advance()
-  view.draw(game.previous(), game.current(), loop.alpha(), blame)
+  advanceReplay(delta)
+  const shown = replay ?? { ...game, alpha: loop.alpha }
+  view.draw({
+    previous: shown.previous(),
+    current: shown.current(),
+    alpha: shown.alpha(),
+    isWaiting: game.isWaiting(),
+    isPaused,
+    isReplay: replay !== null,
+    result,
+  })
 })
 loop.start()
 document.documentElement.dataset.started = "true"

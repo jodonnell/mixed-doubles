@@ -135,6 +135,16 @@ export const createEffects = (): Effects => {
           })
           shake = Math.max(shake, 3)
           break
+        case "clutch":
+          burst({
+            ...body(event.who),
+            count: 24,
+            colors: [COLORS.jeffHat, COLORS.white, COLORS[event.who]],
+            speed: 340,
+            size: 7,
+            life: 0.7,
+          })
+          break
         case "fire":
           shake = Math.max(shake, 2)
           break

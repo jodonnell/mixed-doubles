@@ -6,21 +6,26 @@ import type { Player } from "@/src/sim/player"
 import { SHOT_SPEED } from "@/src/sim/shots"
 import { PIXEL, TILE } from "@/src/sim/units"
 import { VIEW_WIDTH, type World } from "@/src/sim/world"
-import type { Blame } from "@/src/session/blame"
+import { createAtmosphere } from "./atmosphere"
 import { createBackdrop } from "./backdrop"
 import { createCharacters } from "./characters"
 import { createEffects } from "./effects"
-import { createEndCard } from "./endCard"
+import { createEndCard, type Result } from "./endCard"
+import { drawGrass, growGrass } from "./grass"
+import { createOverlay } from "./overlay"
+import { COLORS } from "./palette"
 import { createProgress } from "./progress"
+import { drawCannon, drawFinish, drawShadow, drawShot, drawVoid } from "./props"
 import { createSigns } from "./signs"
+import { drawTerrain, drawTunnels } from "./terrain"
 import { FONT } from "./words"
-import { drawCannon, drawFinish, drawShot, drawVoid } from "./props"
-import { drawTerrain } from "./terrain"
 
 /** What is seen of the void, to the left of where players are lost. */
 const VOID_WIDTH = 72
 /** From how close to the void a player is in danger, in pixels. */
 const DANGER = 140
+/** How much closer a replay looks. */
+const REPLAY_ZOOM = 1.5
 
 const between = (from: number, to: number, alpha: number) =>
   from + (to - from) * alpha
@@ -32,21 +37,37 @@ const playerBetween = (from: Player, to: Player, alpha: number): Player => ({
   y: between(from.y, to.y, alpha),
 })
 
+/** How close a player is to being eaten: 1 is there, and 0 is well away. */
+export const dangerOf = ({ x }: Player, camera: number): number =>
+  Math.max(0, Math.min(1, 1 - (x - camera) / PIXEL / DANGER))
+
+/** What there is to draw. */
+type Shown = Readonly<{
+  /** Two worlds, a step apart, and how far it is between them: from 0 to 1. */
+  previous: World
+  current: World
+  alpha: number
+  isWaiting: boolean
+  isPaused: boolean
+  isReplay: boolean
+  /** It is missing until the game has ended. */
+  result: Result | null
+}>
+
 export type View = Readonly<{
-  /** Draws what lies between two worlds, a step apart: from 0 to 1. */
-  draw: (previous: World, current: World, alpha: number, blame: Blame) => void
+  draw: (shown: Shown) => void
   /** Shows what just happened, given the world after it. */
   react: (event: GameEvent, world: World) => void
   /** Forgets what was going on, as the game starts over. */
   reset: () => void
-  /** Calls back before each drawing. */
-  onFrame: (callback: () => void) => void
+  /** Calls back before each drawing, with the seconds since the last. */
+  onFrame: (callback: (delta: number) => void) => void
 }>
 
 export const createView = async (level: Level): Promise<View> => {
   const app = new Application()
   await app.init({
-    background: 0x000000,
+    background: COLORS.void,
     resizeTo: window,
     autoDensity: true,
     resolution: window.devicePixelRatio,
@@ -58,34 +79,44 @@ export const createView = async (level: Level): Promise<View> => {
 
   const width = VOID_WIDTH + VIEW_WIDTH / PIXEL
   const height = (level.rows.length * TILE) / PIXEL
+  const length = (level.columns * TILE) / PIXEL
 
-  const backdrop = createBackdrop(width, height, (level.columns * TILE) / PIXEL)
+  const backdrop = createBackdrop(width, height, length)
+  const atmosphere = createAtmosphere(level, width, height, VOID_WIDTH)
+  const blades = growGrass(level)
+  const signs = createSigns(level)
   const props = new Graphics()
+  const grass = new Graphics()
   const shots = new Graphics()
   const characters = createCharacters()
   const effects = createEffects()
   const scenery = new Container()
   scenery.addChild(
+    drawTunnels(level),
     props,
     drawTerrain(level),
-    createSigns(level),
+    signs.container,
     shots,
     characters.container,
+    grass,
     effects.graphics,
   )
   const theVoid = new Graphics()
   const progress = createProgress(level)
   progress.graphics.position.set(width / 2 - 150, height - 22)
+  const overlay = createOverlay(width, height)
   const endCard = createEndCard()
-  endCard.container.position.set(width / 2, height * 0.32)
+  endCard.container.position.set(width / 2, height * 0.3)
 
+  /** Everything that a replay looks at from closer by. */
+  const stage = new Container()
+  stage.addChild(backdrop.container, scenery, atmosphere.container, theVoid)
   const mask = new Graphics().rect(0, 0, width, height).fill(0xffffff)
   const frame = new Container()
   frame.addChild(
-    backdrop.container,
-    scenery,
-    theVoid,
+    stage,
     progress.graphics,
+    overlay.container,
     endCard.container,
     mask,
   )
@@ -102,24 +133,52 @@ export const createView = async (level: Level): Promise<View> => {
     )
   }
 
-  /** Seconds that were drawn, all in all and since the game ended. */
+  /** Seconds that were drawn. */
   let time = 0
-  let ended = 0
+  /** Seconds since the game ended, and since the ending in the world that is shown. */
+  let sinceResult = 0
+  let sinceOutcome = 0
+  let zoom = 1
+  let camera = 0
   /** For each cannon by its place, from 1, as it fires, to 0. */
   const recoils = new Map<number, number>()
 
+  /** Looks closer at whoever lost it, but never past the edge of the picture. */
+  const look = (isReplay: boolean, delta: number, at: Player | null) => {
+    const wanted = isReplay ? REPLAY_ZOOM : 1
+    zoom += (wanted - zoom) * Math.min(1, delta * 5)
+    stage.scale.set(zoom)
+    const focus = at
+      ? { x: at.x / PIXEL - camera + VOID_WIDTH, y: at.y / PIXEL - 60 }
+      : { x: width / 2, y: height / 2 }
+    const inside = (place: number, size: number) =>
+      Math.max(size - size * zoom, Math.min(0, size / 2 - place * zoom))
+    stage.position.set(inside(focus.x, width), inside(focus.y, height * 1.12))
+    stage.y = Math.max(height - height * zoom, stage.y)
+  }
+
   return {
-    draw(previous, current, alphaNow, blame) {
+    draw({ previous, current, alpha: shownAlpha, ...shown }) {
       fit()
-      const delta = app.ticker.deltaMS / 1000
+      const delta = shown.isPaused ? 0 : app.ticker.deltaMS / 1000
       time += delta
-      ended = current.outcome ? ended + delta : 0
+      sinceResult = shown.result ? sinceResult + delta : 0
+      sinceOutcome = current.outcome ? sinceOutcome + delta : 0
       // Once the game has ended, nothing is on its way.
-      const alpha = previous === current ? 1 : alphaNow
-      const camera = between(previous.camera, current.camera, alpha) / PIXEL
+      const alpha = previous === current ? 1 : shownAlpha
+      camera = between(previous.camera, current.camera, alpha) / PIXEL
       const shaken = effects.draw(delta)
       scenery.position.set(VOID_WIDTH - camera + shaken.x, shaken.y)
       backdrop.draw(camera, time)
+      signs.draw(time)
+
+      const [jeff, jacob] = (["jeff", "jacob"] as const).map((who) =>
+        playerBetween(previous.players[who], current.players[who], alpha),
+      )
+      const danger = {
+        jeff: dangerOf(jeff, camera * PIXEL),
+        jacob: dangerOf(jacob, camera * PIXEL),
+      }
 
       props.clear()
       for (const { x, y } of level.cannons) {
@@ -129,45 +188,61 @@ export const createView = async (level: Level): Promise<View> => {
       }
       drawFinish(props, level, time)
       shots.clear()
+      for (const player of [jeff, jacob]) drawShadow(shots, level, player)
       for (const { x, y } of current.shots) {
         const left = x + SHOT_SPEED * (1 - alpha)
         drawShot(shots, left / PIXEL, y / PIXEL, time)
       }
+      grass.clear()
+      const inView = { left: camera, right: camera + width }
+      drawGrass(grass, blades, inView, [jeff, jacob], time)
 
-      const [jeff, jacob] = (["jeff", "jacob"] as const).map((who) =>
-        playerBetween(previous.players[who], current.players[who], alpha),
-      )
-      const danger = ({ x }: Player) =>
-        Math.max(0, Math.min(1, 1 - (x / PIXEL - camera) / DANGER))
       characters.draw({
         jeff,
         jacob,
         outcome: current.outcome,
-        ended,
+        ended: sinceOutcome,
         time,
         delta,
-        isInDanger: { jeff: danger(jeff) > 0, jacob: danger(jacob) > 0 },
+        isInDanger: { jeff: danger.jeff > 0, jacob: danger.jacob > 0 },
       })
       theVoid.clear()
-      const hunger = Math.max(danger(jeff), danger(jacob))
+      const hunger = Math.max(danger.jeff, danger.jacob)
       drawVoid(theVoid, VOID_WIDTH, height, time, hunger)
+      atmosphere.draw(camera, time, delta, hunger)
 
+      const outcome = shown.result?.outcome
+      const loser =
+        outcome && !outcome.isWon ? { jeff, jacob }[outcome.who] : null
+      look(shown.isReplay, delta, loser)
       progress.draw(current)
-      endCard.draw(current.outcome, ended, blame)
+      overlay.draw(delta, time, shown)
+      endCard.draw(shown.result, sinceResult)
     },
     react(event, world) {
       characters.react(event)
       effects.react(event, world)
       if (event.kind === "fire") recoils.set(event.at.x, 1)
+      if (event.kind === "clutch") {
+        const { x, y } = world.players[event.who]
+        const left = (x - world.camera) / PIXEL + VOID_WIDTH
+        overlay.popUp("CLUTCH!", COLORS[event.who], left, y / PIXEL - 90)
+      }
     },
     reset() {
       characters.reset()
       effects.reset()
       recoils.clear()
-      ended = 0
+      zoom = 1
+      overlay.openFrom(
+        level.jeffStart.x / PIXEL + VOID_WIDTH + 48,
+        level.jeffStart.y / PIXEL - 20,
+      )
     },
     onFrame(callback) {
-      app.ticker.add(callback)
+      app.ticker.add(({ deltaMS }) => callback(deltaMS / 1000))
+      // The first drawing takes long, so it is done before anybody plays.
+      app.render()
     },
   }
 }

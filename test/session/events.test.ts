@@ -66,6 +66,25 @@ describe("what happens in a game", () => {
     expect(game.kinds()).not.toContain("jump")
   })
 
+  it("tells of a clutch save, but not of any other pull", () => {
+    const pit = [
+      "............",
+      "..G.A.......",
+      "#####.......",
+      "#####.......",
+      "#####.......",
+      "#####.......",
+      "#####.......",
+    ]
+    const game = run(pit)
+    game.hold(4, { jacob: { grab: true } })
+    expect(game.kinds()).not.toContain("clutch")
+    const falling = run(pit)
+    falling.hold(30, { jeff: { right: true } })
+    falling.hold(1, { jacob: { grab: true } })
+    expect(falling.events).toContainEqual({ kind: "clutch", who: "jacob" })
+  })
+
   it("tells of shots that are fired and stopped", () => {
     const game = run([
       "############",

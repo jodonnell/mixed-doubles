@@ -19,12 +19,15 @@ describe("the keyboard", () => {
   let keyboard: Keyboard
   let restarts = 0
   let mutes = 0
+  let pauses = 0
   beforeEach(() => {
     restarts = 0
     mutes = 0
+    pauses = 0
     keyboard = createKeyboard({
       onRestart: () => (restarts += 1),
       onMute: () => (mutes += 1),
+      onPause: () => (pauses += 1),
     })
   })
   afterEach(() => keyboard.stop())
@@ -65,6 +68,11 @@ describe("the keyboard", () => {
     press("KeyM", { repeat: true })
     expect(mutes).toBe(1)
     expect(restarts).toBe(0)
+  })
+
+  it.each(["KeyP", "Escape"])("pauses with %s", (code) => {
+    press(code)
+    expect(pauses).toBe(1)
   })
 
   it("keeps its keys from the browser, but not the browser's shortcuts", () => {

@@ -310,6 +310,10 @@ export const createCharacters = (): Characters => {
       isBridge ? 1 : 2 - motion.stretch,
       isBridge ? 1 : motion.stretch,
     )
+    if (!isBridge && motion.stride === 0 && player.isGrounded) {
+      // Breathing
+      graphics.scale.y += Math.sin(time * 4 + (who === "jeff" ? 0 : 2)) * 0.02
+    }
     if (outcome?.isWon) {
       graphics.y -=
         Math.abs(Math.sin(ended * 8 + (who === "jeff" ? 0 : 1))) * 22
