@@ -19,10 +19,10 @@ const FAR_AHEAD = 0.5 * VIEW_WIDTH
 
 /** One of something for each player. */
 export type Both<T> = Readonly<{ jeff: T; jacob: T }>
-type Who = keyof Both<unknown>
+export type Who = keyof Both<unknown>
 
 /** How the game ended. A mistake of one player is the end for both. */
-type Outcome =
+export type Outcome =
   | Readonly<{ isWon: true }>
   | Readonly<{ isWon: false; who: Who; how: "edge" | "fall" | "shot" }>
 

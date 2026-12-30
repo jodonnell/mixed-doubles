@@ -7,7 +7,7 @@ import { PIXEL, TILE } from "./units"
 const SHOT_SIZE = 40 * PIXEL
 /** Too high to jump over in a tunnel of two tiles, and it passes over a bridge. */
 const HEIGHT_ABOVE_FLOOR = 40 * PIXEL
-const SHOT_SPEED = 5 * PIXEL
+export const SHOT_SPEED = 5 * PIXEL
 const STEPS_BETWEEN = 1.25 * STEPS_PER_SECOND
 
 /** The middle of a shot. */
