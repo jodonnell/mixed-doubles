@@ -1,0 +1,55 @@
+import { TILE } from "./units"
+
+/** A place in the level. Down is positive. */
+export type Place = Readonly<{ x: number; y: number }>
+
+export type Level = Readonly<{
+  rows: readonly string[]
+  columns: number
+  /** Where the players' feet are at the start. */
+  jeffStart: Place
+  jacobStart: Place
+}>
+
+const SOLID = "#"
+const JEFF = "A"
+const JACOB = "G"
+
+/** Every place with a mark, at the middle of its tile's lower side. */
+const findAll = (rows: readonly string[], mark: string): Place[] =>
+  rows.flatMap((row, rowIndex) =>
+    [...row].flatMap((tile, column) =>
+      tile === mark
+        ? [{ x: column * TILE + TILE / 2, y: (rowIndex + 1) * TILE }]
+        : [],
+    ),
+  )
+
+const findOne = (rows: readonly string[], mark: string): Place => {
+  const [place, ...others] = findAll(rows, mark)
+  if (!place || others.length > 0) {
+    throw new Error(`A level must have one ${mark}`)
+  }
+  return place
+}
+
+/**
+ * Reads a level that is drawn in text: `#` is solid, `A` is where Jeff (the
+ * Architect) starts and `G` where Jacob (the Guardian) does. The rest is open.
+ */
+export const parseLevel = (rows: readonly string[]): Level => {
+  const columns = rows[0]?.length ?? 0
+  if (rows.some((row) => row.length !== columns)) {
+    throw new Error("A level's rows must be equally long")
+  }
+  return {
+    rows,
+    columns,
+    jeffStart: findOne(rows, JEFF),
+    jacobStart: findOne(rows, JACOB),
+  }
+}
+
+/** Whether a tile is solid. Outside the level, nothing is. */
+export const isSolid = (level: Level, column: number, row: number): boolean =>
+  level.rows[row]?.[column] === SOLID
