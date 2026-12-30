@@ -6,8 +6,13 @@ export const BODY_WIDTH = 28 * PIXEL
 export const BODY_HEIGHT = 40 * PIXEL
 
 const JUMP_SPEED = 9 * PIXEL
+/** How fast a player still rises once jump is let go: a tap is a small jump. */
+const SHORT_JUMP_SPEED = 3.5 * PIXEL
 const GRAVITY = PIXEL / 2
 const FALL_SPEED = 12 * PIXEL
+/** How much faster or slower a player can run after each step. */
+const SPEED_UP = 0.75 * PIXEL
+const SLOW_DOWN = PIXEL
 /** For how many steps after leaving the ground a player can still jump. */
 export const LATE_JUMP_STEPS = 6
 /** For how many steps before landing a press of jump still counts. */
@@ -18,6 +23,7 @@ export type Player = Readonly<{
   x: number
   /** The feet. */
   y: number
+  speedX: number
   speedY: number
   /** The way they last ran: 1 is to the right. */
   facing: 1 | -1
@@ -35,6 +41,7 @@ export type Player = Readonly<{
 
 export const createPlayer = (start: Place, held: Buttons): Player => ({
   ...start,
+  speedX: 0,
   speedY: 0,
   facing: 1,
   isGrounded: true,
@@ -116,6 +123,26 @@ type Gait = Readonly<{ speed: number; canJump: boolean }>
 
 const RUNNING: Gait = { speed: 4 * PIXEL, canJump: true }
 
+/** The next speed on the way to the wanted one. Turning around goes at once through zero. */
+const nextSpeed = (speed: number, wanted: number): number => {
+  const from = speed * wanted < 0 ? 0 : speed
+  const isFaster = Math.abs(wanted) > Math.abs(from)
+  const change = isFaster ? SPEED_UP : SLOW_DOWN
+  return from < wanted
+    ? Math.min(wanted, from + change)
+    : Math.max(wanted, from - change)
+}
+
+const nextSpeedY = (
+  player: Player,
+  isJumping: boolean,
+  isHeld: boolean,
+): number => {
+  if (isJumping) return -JUMP_SPEED
+  const speedY = Math.min(FALL_SPEED, player.speedY + GRAVITY)
+  return isHeld ? speedY : Math.max(-SHORT_JUMP_SPEED, speedY)
+}
+
 /** One step of running, jumping and falling. */
 export const movePlayer = (
   level: Level,
@@ -132,22 +159,23 @@ export const movePlayer = (
       ? EARLY_JUMP_STEPS
       : Math.max(0, player.earlyJump - 1)
   const isJumping = canJump && lateJump > 0 && earlyJump > 0
-  const speedY = isJumping
-    ? -JUMP_SPEED
-    : Math.min(FALL_SPEED, player.speedY + GRAVITY)
-  const by = (Number(buttons.right) - Number(buttons.left)) * speed
+  const wanted = (Number(buttons.right) - Number(buttons.left)) * speed
+  const speedX = nextSpeed(player.speedX, wanted)
+  const x = moveX(level, player, speedX)
   return moveY(
     level,
     {
       ...player,
-      x: moveX(level, player, by),
-      facing: facingFor(by, player.facing),
+      x,
+      // Whoever runs into a wall has stopped.
+      speedX: x === player.x + speedX ? speedX : 0,
+      facing: facingFor(wanted, player.facing),
       isTransformed: false,
       lateJump: isJumping ? 0 : lateJump,
       earlyJump: isJumping ? 0 : earlyJump,
       held: buttons,
     },
-    speedY,
+    nextSpeedY(player, isJumping, buttons.jump),
     ledge,
   )
 }

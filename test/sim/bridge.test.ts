@@ -89,6 +89,7 @@ describe("Jeff's bridge", () => {
     game.step({ jeff: { transform: true }, jacob: { jump: true } })
     game.until(({ players }) => players.jacob.isGrounded, {
       jeff: { transform: true },
+      jacob: { jump: true },
     })
     expect(game.world.players.jacob.y).toBe(4 * TILE)
   })

@@ -24,13 +24,18 @@ const widePits = ({ level }: Game): { first: number; last: number }[] => {
 
 /** Runs to the right, and jumps at walls and small pits. */
 const runRight = ({ level, world }: Game, who: Who, to: number) => {
-  const { x, y, isGrounded } = world.players[who]
+  const { x, y, speedY, isGrounded } = world.players[who]
   if (x >= to) return {}
   const ahead = Math.floor((x + TILE / 2) / TILE)
   const feet = Math.ceil(y / TILE) - 1
   const isAtWall = isSolid(level, ahead, feet)
   const isAtPit = !isSolid(level, ahead, level.rows.length - 1)
-  return { right: true, jump: isGrounded && (isAtWall || isAtPit) }
+  // Held on the way up, for a high jump
+  const isRising = speedY < 0
+  return {
+    right: true,
+    jump: isRising || (isGrounded && (isAtWall || isAtPit)),
+  }
 }
 
 const isTogether = ({ players: { jeff, jacob } }: World) =>

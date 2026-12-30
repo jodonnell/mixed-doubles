@@ -25,5 +25,5 @@ export const moveJeff = (
   buttons: Buttons,
 ): Player =>
   buttons.transform && jeff.isGrounded
-    ? { ...jeff, isTransformed: true, held: buttons }
+    ? { ...jeff, speedX: 0, isTransformed: true, held: buttons }
     : movePlayer(level, jeff, buttons, null)

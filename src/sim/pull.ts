@@ -26,6 +26,7 @@ export const startsPull = (
 
 export const startPulled = (player: Player): Player => ({
   ...player,
+  speedX: 0,
   speedY: 0,
   isGrounded: false,
   isTransformed: false,
