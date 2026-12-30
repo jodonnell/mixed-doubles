@@ -67,7 +67,7 @@ export const createEndCard = (): EndCard => {
       words(`Blame so far: Jeff ${blame.jeff}, Jacob ${blame.jacob}`, 17),
       112,
     )
-    add(line("[R] go again", 19), 160)
+    add(line("[R] go again   [M] sound", 19), 160)
     container.pivot.y = HEIGHT / 2
   }
 

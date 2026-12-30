@@ -18,9 +18,14 @@ const release = (code: string) =>
 describe("the keyboard", () => {
   let keyboard: Keyboard
   let restarts = 0
+  let mutes = 0
   beforeEach(() => {
     restarts = 0
-    keyboard = createKeyboard({ onRestart: () => (restarts += 1) })
+    mutes = 0
+    keyboard = createKeyboard({
+      onRestart: () => (restarts += 1),
+      onMute: () => (mutes += 1),
+    })
   })
   afterEach(() => keyboard.stop())
 
@@ -53,6 +58,13 @@ describe("the keyboard", () => {
     press("KeyR")
     press("KeyR", { repeat: true })
     expect(restarts).toBe(1)
+  })
+
+  it("mutes once for each press", () => {
+    press("KeyM")
+    press("KeyM", { repeat: true })
+    expect(mutes).toBe(1)
+    expect(restarts).toBe(0)
   })
 
   it("keeps its keys from the browser, but not the browser's shortcuts", () => {

@@ -27,16 +27,19 @@ const KEYS: Both<Keys> = {
   },
 }
 const RESTART = "KeyR"
+const MUTE = "KeyM"
 const OWN_KEYS = new Set([
   ...Object.values(KEYS.jeff),
   ...Object.values(KEYS.jacob),
   RESTART,
+  MUTE,
 ])
 
 /** Both players on one keyboard. */
 export const createKeyboard = ({
   onRestart,
-}: Readonly<{ onRestart: () => void }>): Keyboard => {
+  onMute,
+}: Readonly<{ onRestart: () => void; onMute: () => void }>): Keyboard => {
   const held = new Set<string>()
   /** Kept until it is read, as a key can be let go within a step. */
   const pressed = new Set<string>()
@@ -48,6 +51,7 @@ export const createKeyboard = ({
     event.preventDefault()
     if (event.repeat) return
     if (event.code === RESTART) onRestart()
+    if (event.code === MUTE) onMute()
     held.add(event.code)
     pressed.add(event.code)
   }
