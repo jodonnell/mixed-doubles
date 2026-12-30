@@ -1,0 +1,63 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { createKeyboard, type Keyboard } from "@/src/session/keyboard"
+import { NO_BUTTONS } from "@/src/sim/buttons"
+
+const press = (code: string, init: KeyboardEventInit = {}) => {
+  const event = new KeyboardEvent("keydown", {
+    code,
+    cancelable: true,
+    ...init,
+  })
+  window.dispatchEvent(event)
+  return event
+}
+const release = (code: string) =>
+  window.dispatchEvent(new KeyboardEvent("keyup", { code }))
+
+describe("the keyboard", () => {
+  let keyboard: Keyboard
+  let restarts = 0
+  beforeEach(() => {
+    restarts = 0
+    keyboard = createKeyboard({ onRestart: () => (restarts += 1) })
+  })
+  afterEach(() => keyboard.stop())
+
+  it("has keys for both players at once", () => {
+    press("KeyD")
+    press("ArrowUp")
+    expect(keyboard.read()).toEqual({
+      jeff: { ...NO_BUTTONS, right: true },
+      jacob: { ...NO_BUTTONS, jump: true },
+    })
+    release("KeyD")
+    expect(keyboard.read().jeff).toEqual(NO_BUTTONS)
+  })
+
+  it("doesn't miss a key that is let go before it is read", () => {
+    press("KeyW")
+    release("KeyW")
+    expect(keyboard.read().jeff.jump).toBe(true)
+    expect(keyboard.read().jeff.jump).toBe(false)
+  })
+
+  it("lets go of everything when the window loses the keyboard", () => {
+    press("KeyS")
+    keyboard.read()
+    window.dispatchEvent(new Event("blur"))
+    expect(keyboard.read().jeff).toEqual(NO_BUTTONS)
+  })
+
+  it("restarts once for each press", () => {
+    press("KeyR")
+    press("KeyR", { repeat: true })
+    expect(restarts).toBe(1)
+  })
+
+  it("keeps its keys from the browser, but not the browser's shortcuts", () => {
+    expect(press("Slash").defaultPrevented).toBe(true)
+    expect(press("KeyR", { metaKey: true }).defaultPrevented).toBe(false)
+    expect(restarts).toBe(0)
+  })
+})
