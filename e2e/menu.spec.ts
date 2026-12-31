@@ -114,3 +114,27 @@ test("a reload finds back to the own room", async ({ page }) => {
   )
   expect(await room()).toBe(before)
 })
+
+test("quitting closes the window", async ({ page }) => {
+  await open(page)
+  const [game] = await Promise.all([
+    page.waitForEvent("popup"),
+    page.evaluate(() => void window.open("/")),
+  ])
+  await expect(game.locator("html[data-started]")).toBeAttached()
+  // It is the last one, and up goes round to it.
+  await game.keyboard.press("ArrowUp")
+  await expect(focused(game)).toHaveText("Quit game")
+  await Promise.all([game.waitForEvent("close"), game.keyboard.press("Enter")])
+})
+
+test("a browser that keeps the window open is explained", async ({ page }) => {
+  await page.addInitScript(() => (window.close = () => {}))
+  await open(page)
+  await page.getByRole("button", { name: "Quit game" }).click()
+  await expect(menuOf(page).getByRole("heading")).toHaveText(
+    "The browser won't let go",
+  )
+  await page.getByRole("button", { name: "Back" }).click()
+  await expect(page.getByRole("button", { name: "Play here" })).toBeVisible()
+})

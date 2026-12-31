@@ -178,6 +178,7 @@ const menu = createMenu({
     history.replaceState(null, "", location.pathname)
     online.leave()
   },
+  onQuit: () => window.close(),
   onToggle(isOpen) {
     // Whoever comes back from the menu wants to play.
     if (!isOpen) isPaused = false

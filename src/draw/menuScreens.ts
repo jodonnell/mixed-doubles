@@ -191,3 +191,14 @@ export const helpScreen = (): Node[] => [
     withKeys("[R] checkpoint   [T] start over   [P] pause   [M] sound"),
   ),
 ]
+
+/** A browser closes only a window that has shown nothing but the game. */
+export const quitScreen = (): Node[] => [
+  title("The browser won't let go"),
+  text("It only lets you close this window yourself:"),
+  element(
+    "p",
+    "",
+    withKeys("[Alt] + [F4], or [⌘] + [Q] on a Mac. In Steam: Exit game."),
+  ),
+]

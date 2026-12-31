@@ -8,6 +8,7 @@ import {
   helpScreen,
   levelScreen,
   onlineScreen,
+  quitScreen,
   roomScreen,
 } from "./menuScreens"
 import { createTitle } from "./menuTitle"
@@ -23,6 +24,8 @@ type MenuOptions = Readonly<{
   onHost: (who: Who) => void
   onJoin: (code: string) => void
   onLeave: () => void
+  /** Closes the window, if the browser allows it. */
+  onQuit: () => void
   onToggle: (isOpen: boolean) => void
   onMove: (move: "go" | "press" | "back") => void
 }>
@@ -36,7 +39,12 @@ export type Menu = Readonly<{
   show: (status: Status) => void
 }>
 
-type Screen = "main" | "levels" | "online" | "room" | "help"
+type Screen = "main" | "levels" | "online" | "room" | "help" | "quit"
+
+/** An online game says goodbye first, which takes a moment. */
+const QUIT_MS = 400
+/** Whoever still sees the page after this has a browser that kept it open. */
+const REFUSED_MS = 1000
 
 /** Over the game: how to play, with whom, and which level. */
 export const createMenu = ({
@@ -47,6 +55,7 @@ export const createMenu = ({
   onHost,
   onJoin,
   onLeave,
+  onQuit,
   onToggle,
   onMove,
 }: MenuOptions): Menu => {
@@ -78,6 +87,18 @@ export const createMenu = ({
     onToggle(false)
   }
 
+  const quit = () => {
+    const isOnline = status.kind !== "offline"
+    if (isOnline) onLeave()
+    setTimeout(
+      () => {
+        onQuit()
+        setTimeout(() => open("quit"), REFUSED_MS)
+      },
+      isOnline ? QUIT_MS : 0,
+    )
+  }
+
   const mainScreen = (): Node[] => {
     const go = (to: Screen) => () => {
       cameFrom = items().findIndex((each) => each === document.activeElement)
@@ -96,6 +117,7 @@ export const createMenu = ({
         button("Choose a level", "", go("levels")),
         button("How to play", "", go("help")),
         ...(isPlaying() ? [online] : []),
+        button("Quit game", "", quit),
       ]),
       element(
         "footer",
@@ -128,6 +150,7 @@ export const createMenu = ({
     online: () => onlineScreen(onHost, onJoin),
     room: () => roomScreen(status, close),
     help: helpScreen,
+    quit: quitScreen,
   }
 
   const show = (next: Screen) => {
