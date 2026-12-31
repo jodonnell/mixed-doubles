@@ -1,35 +1,42 @@
-const KEY = "shape-happens-best-4"
+const KEY = "shape-happens-best-5"
 
 export type Record = Readonly<{
   /** The fewest steps that a win took, if there was one. */
   best: () => number | null
-  /** Takes a win's steps, and tells whether it is a new record. */
-  offer: (steps: number) => boolean
+  /** The most stars of a win. Without a win there are none. */
+  stars: () => number
+  /** Takes a win, and tells whether it is the fastest one. */
+  offer: (steps: number, stars: number) => boolean
 }>
 
 type Kept = Pick<Storage, "getItem" | "setItem">
 
-/** The fastest win at a level on this computer. */
+/** What was best at a level on this computer. Time and stars may be of two wins. */
 export const createRecord = (storage: Kept, level: number): Record => {
   const key = `${KEY}-${level}`
   let best: number | null = null
+  let stars = 0
   try {
-    const steps = Number(storage.getItem(key))
-    if (Number.isInteger(steps) && steps > 0) best = steps
+    const kept = JSON.parse(storage.getItem(key) ?? "null")
+    if (Number.isInteger(kept?.best) && Number.isInteger(kept.stars)) {
+      ;({ best, stars } = kept)
+    }
   } catch {
     // A browser may refuse to keep anything. Then it lasts as long as the page.
   }
   return {
     best: () => best,
-    offer(steps) {
-      if (best !== null && steps >= best) return false
-      best = steps
+    stars: () => stars,
+    offer(steps, earned) {
+      const isFastest = best === null || steps < best
+      if (isFastest) best = steps
+      stars = Math.max(stars, earned)
       try {
-        storage.setItem(key, String(steps))
+        storage.setItem(key, JSON.stringify({ best, stars }))
       } catch {
         // As above
       }
-      return true
+      return isFastest
     },
   }
 }

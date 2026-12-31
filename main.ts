@@ -14,7 +14,7 @@ import { createLoop } from "./src/session/loop"
 import { LEVEL_COMMANDS } from "./src/session/run"
 import { createRecord } from "./src/session/record"
 import { createReplay, type Replay } from "./src/session/replay"
-import { countScore, NO_SCORE } from "./src/session/score"
+import { countScore, NO_SCORE, starsOf } from "./src/session/score"
 import { createMusic } from "./src/sound/music"
 import { createSpeaker } from "./src/sound/speaker"
 import { createSounds } from "./src/sound/sounds"
@@ -46,7 +46,7 @@ const finish = () => {
   if (!outcome) return
   const record = records[game.level()]
   const isLastLevel = game.level() === LEVELS.length - 1
-  const isRecord = outcome.isWon && record.offer(steps)
+  const isRecord = outcome.isWon && record.offer(steps, starsOf(score))
   result = { outcome, steps, best: record.best(), isRecord, isLastLevel, score }
 }
 const onEvent = (event: GameEvent) => {
