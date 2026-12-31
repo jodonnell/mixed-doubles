@@ -250,8 +250,10 @@ const advanceReplay = (delta: number) => {
   replay.advance(delta)
 }
 
+/** Longer than a view takes to open, as a level starts. */
+const SECONDS_TO_OPEN = 0.6
 const padMoves = createPadMoves()
-let stillFrames = 0
+let sinceMenu = 0
 stage.onFrame((delta) => {
   const wasInMenu = menu.isOpen()
   controls.poll()
@@ -262,10 +264,11 @@ stage.onFrame((delta) => {
   warn(delta)
   music.play(tension(), delta)
   music.muffle(isPaused || (result !== null && !result.outcome.isWon))
-  // Behind the menu it stands still, once it was drawn as it is now.
-  stillFrames = menu.isOpen() && !onlineGame ? stillFrames + 1 : 0
-  stage.setStill(stillFrames > 2)
-  if (stillFrames > 2) return
+  // Behind the menu it stands still, once the picture has opened.
+  sinceMenu = menu.isOpen() && !onlineGame ? sinceMenu + delta : 0
+  const isStill = sinceMenu > SECONDS_TO_OPEN
+  stage.setStill(isStill)
+  if (isStill) return
   advanceReplay(delta)
   const shown = replay ?? { ...game, alpha: loop.alpha }
   view().draw({
