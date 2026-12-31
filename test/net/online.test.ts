@@ -25,7 +25,7 @@ const createComputer = (
   let game: OnlineGame | null = null
   let right = true
   const online = createOnline({
-    level,
+    levels: [level],
     transport,
     build,
     guest,

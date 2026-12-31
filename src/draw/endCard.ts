@@ -1,12 +1,12 @@
 import { Container, Graphics } from "pixi.js"
-import type { Score } from "@/src/session/score"
+import { friendshipOf, starsOf, titleOf, type Score } from "@/src/session/score"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import type { Outcome, Who } from "@/src/sim/world"
 import { COLORS } from "./palette"
 import { line, words } from "./words"
 
 const WIDTH = 500
-const HEIGHT = 236
+const HEIGHT = 262
 /** It lets the mishap be seen first. */
 const WAIT_SECONDS = 0.7
 const NAMES: Record<Who, string> = { jeff: "Jeff", jacob: "Jacob" }
@@ -25,6 +25,12 @@ const REMARKS = {
     "Mind the gap.",
     "Bold choice of shortcut.",
   ],
+  spikes: [
+    "Pointy side up. Noted.",
+    "Acupuncture, but worse.",
+    "They were there the whole time.",
+    "Ow. Also: ow.",
+  ],
   shot: [
     "That's what shields are for.",
     "Caught it. With the face.",
@@ -36,6 +42,7 @@ const HAPPENED = {
   edge: "got eaten",
   fall: "fell in",
   shot: "got shot",
+  spikes: "found the spikes",
 }
 
 /** How a game went, once it has ended. */
@@ -46,6 +53,7 @@ export type Result = Readonly<{
   /** The fewest steps that a win took, if there was one. */
   best: number | null
   isRecord: boolean
+  isLastLevel: boolean
   score: Score
 }>
 
@@ -79,6 +87,19 @@ export const createEndCard = (): EndCard => {
   container.pivot.y = HEIGHT / 2
   let shown: Result | null = null
 
+  /** On the upper edge of the card. */
+  const drawStars = (count: number) => {
+    const stars = new Graphics()
+    for (const i of [0, 1, 2]) {
+      const size = i === 1 ? 25 : 20
+      stars
+        .star((i - 1) * 54, i === 1 ? -9 : 0, 5, size)
+        .fill(i < count ? COLORS.jeffHat : COLORS.metal)
+        .stroke({ width: 3, color: COLORS.ink })
+    }
+    container.addChild(stars)
+  }
+
   const fill = (result: Result) => {
     for (const child of container.removeChildren()) {
       child.destroy({ children: true })
@@ -92,8 +113,9 @@ export const createEndCard = (): EndCard => {
       item.position.set(-item.width / 2, y)
       container.addChild(item)
     }
-    const counts = (label: string, { jeff, jacob }: Score["losses"]) =>
-      `${label}   Jeff ${jeff}   Jacob ${jacob}`
+    const of = (who: Who) =>
+      `${NAMES[who]}, ${titleOf(score, who)}:   ${score.forms[who]} forms   ` +
+      `${score.saves[who]} saves   ${score.losses[who]} blunders`
     container.addChild(
       new Graphics()
         .roundRect(-WIDTH / 2 + 6, 8, WIDTH, HEIGHT, 20)
@@ -105,10 +127,13 @@ export const createEndCard = (): EndCard => {
     add(words(title, 40, color), 12)
     add(words(remarkOn(result), 19), 68)
     add(words(timeOf(result), 17, COLORS.jeffHat), 102)
-    add(words(counts("Blame", score.losses), 16), 128)
-    add(words(counts("Clutch saves", score.saves), 16), 152)
-    const again = outcome.isWon ? "[R] go again" : "[R] go on   [T] start over"
-    add(line(again, 19), 190)
+    add(words(of("jeff"), 15, COLORS.jeff), 130)
+    add(words(of("jacob"), 15, COLORS.jacob), 152)
+    add(words(`Friendship integrity: ${friendshipOf(score)}%`, 16), 178)
+    if (outcome.isWon) drawStars(starsOf(score))
+    const next = result.isLastLevel ? "[R] play it all again" : "[R] next level"
+    const again = outcome.isWon ? next : "[R] go on   [T] start over"
+    add(line(again, 19), 214)
   }
 
   return {

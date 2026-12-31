@@ -11,6 +11,7 @@ export type Message =
   | Readonly<{
       kind: "welcome"
       who: Who
+      level: number
       checkpoint: number | null
       elapsed: number
     }>
@@ -45,11 +46,11 @@ export const decode = (data: unknown): Message | null => {
       return isText(build) && isText(guest) ? { kind, build, guest } : null
     }
     case "welcome": {
-      const { kind, who, checkpoint, elapsed } = value
+      const { kind, who, level, checkpoint, elapsed } = value
       const isWho = who === "jeff" || who === "jacob"
       const isPlace = checkpoint === null || isCount(checkpoint)
-      return isWho && isPlace && isCount(elapsed)
-        ? { kind, who, checkpoint, elapsed }
+      return isWho && isCount(level) && isPlace && isCount(elapsed)
+        ? { kind, who, level, checkpoint, elapsed }
         : null
     }
     case "refused": {

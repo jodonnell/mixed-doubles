@@ -1,6 +1,8 @@
 import { Container, Graphics } from "pixi.js"
 import type { GameEvent } from "@/src/session/events"
 import { bridgeOf } from "@/src/sim/bridge"
+import { BALL_SIZE } from "@/src/sim/ball"
+import { LADDER_HEIGHT } from "@/src/sim/ladder"
 import type { Player } from "@/src/sim/player"
 import { PIXEL } from "@/src/sim/units"
 import type { Outcome, Who } from "@/src/sim/world"
@@ -204,6 +206,129 @@ const drawShield = (
     .stroke({ width: 2.5, color: COLORS.ink })
 }
 
+/** Jeff at the foot of it, holding it up. */
+const drawLadder = (graphics: Graphics, unfolded: number, face: Face) => {
+  const height = (LADDER_HEIGHT / PIXEL) * unfolded
+  for (const side of [-1, 1]) {
+    graphics
+      .roundRect(side * 13 - 3.5, -height, 7, height, 3)
+      .fill(COLORS.wood)
+      .stroke({ width: 2, color: COLORS.ink })
+  }
+  for (let y = 40; y < height; y += 20) {
+    graphics
+      .roundRect(-14, -y - 3, 28, 6, 2)
+      .fill(COLORS.jeffHat)
+      .stroke({ width: 1.5, color: COLORS.ink })
+  }
+  graphics
+    .roundRect(-17, -28, 34, 28, 10)
+    .fill(COLORS.jeff)
+    .stroke({ width: 2.5, color: COLORS.ink })
+  drawFace(graphics, 0, -17, face)
+}
+
+const drawSpring = (graphics: Graphics, time: number, face: Face) => {
+  const height = 24 + Math.sin(time * 16) * 2
+  graphics.moveTo(-14, -2)
+  for (let i = 1; i <= 5; i += 1) {
+    graphics.lineTo(i % 2 ? 14 : -14, -(height * i) / 5)
+  }
+  graphics
+    .stroke({ width: 5, color: COLORS.metalLight, join: "round" })
+    .roundRect(-22, -height - 24, 44, 25, 10)
+    .fill(COLORS.jeff)
+    .stroke({ width: 2.5, color: COLORS.ink })
+    .roundRect(-24, -height - 28, 48, 7, 3)
+    .fill(COLORS.jeffHat)
+    .stroke({ width: 2, color: COLORS.ink })
+  drawFace(graphics, 0, -height - 14, face)
+}
+
+/** Wings above him, that open as he turns. */
+const drawWings = (graphics: Graphics, unfolded: number, facing: number) => {
+  const span = 58 * unfolded
+  graphics
+    .poly([
+      -span,
+      -50,
+      facing * 14,
+      -72,
+      span,
+      -50,
+      span * 0.55,
+      -53,
+      0,
+      -46,
+      -span * 0.55,
+      -53,
+    ])
+    .fill(COLORS.jacobHat)
+    .stroke({ width: 3, color: COLORS.ink, join: "round" })
+    .poly([-span * 0.6, -53, facing * 14, -68, 0, -49])
+    .fill(COLORS.jacob)
+    .moveTo(-9, -36)
+    .lineTo(-14, -50)
+    .moveTo(9, -36)
+    .lineTo(14, -50)
+    .stroke({ width: 3, color: COLORS.ink })
+}
+
+const drawBall = (graphics: Graphics, { stride }: Motion, face: Face) => {
+  const size = BALL_SIZE / PIXEL / 2
+  const turned = (stride / size) * face.facing
+  for (let i = 0; i < 8; i += 1) {
+    const at = turned + (i * Math.PI) / 4
+    const place = (angle: number, far: number) => [
+      Math.cos(angle) * far,
+      -size + Math.sin(angle) * far,
+    ]
+    graphics
+      .poly([
+        ...place(at - 0.2, size - 4),
+        ...place(at, size + 7),
+        ...place(at + 0.2, size - 4),
+      ])
+      .fill(COLORS.metalLight)
+      .stroke({ width: 2, color: COLORS.ink })
+  }
+  graphics
+    .circle(0, -size, size - 2)
+    .fill(COLORS.jacobDark)
+    .stroke({ width: 3, color: COLORS.ink })
+    .circle(-7, -size - 9, 6)
+    .fill({ color: COLORS.white, alpha: 0.25 })
+  drawFace(graphics, 0, -size, face)
+}
+
+const drawForm = (
+  graphics: Graphics,
+  who: Who,
+  player: Player,
+  motion: Motion,
+  face: Face,
+  unfolded: number,
+  time: number,
+) => {
+  if (player.form === "ladder") {
+    drawLadder(graphics, unfolded, face)
+    return
+  }
+  if (player.form === "spring") {
+    drawSpring(graphics, time, face)
+    return
+  }
+  if (player.form === "ball") {
+    drawBall(graphics, motion, face)
+    return
+  }
+  if (player.form === "glider") drawWings(graphics, unfolded, player.facing)
+  drawBody(graphics, who, player, motion, face)
+  if (player.form === "shield") {
+    drawShield(graphics, player.facing, unfolded, motion.flash)
+  }
+}
+
 /** What a frame of the players is drawn from. Places are in pixels in the level. */
 type Scene = Readonly<{
   jeff: Player
@@ -220,9 +345,14 @@ type Scene = Readonly<{
 /** Two players in one place are drawn a little apart, for both to be seen. */
 const asideBy = (who: Who, player: Player, other: Player): number => {
   const gap = (player.x - other.x) / PIXEL
-  const isOnBridge = player.isTransformed && who === "jeff"
+  const isApart = player.form !== null && player.form !== "shield"
   const room = Math.max(0, 18 - Math.abs(gap))
-  if (isOnBridge || Math.abs(player.y - other.y) > HEIGHT * PIXEL) return 0
+  if (
+    isApart ||
+    other.form === "ladder" ||
+    Math.abs(player.y - other.y) > HEIGHT * PIXEL
+  )
+    return 0
   const side = gap === 0 ? (who === "jeff" ? -1 : 1) : Math.sign(gap)
   return (side * room) / 2
 }
@@ -237,7 +367,7 @@ export type Characters = Readonly<{
 /** How whoever lost it leaves, which is only for show. */
 const leave = (
   container: Container,
-  how: "edge" | "fall" | "shot",
+  how: "edge" | "fall" | "shot" | "spikes",
   ended: number,
 ) => {
   if (how === "edge") {
@@ -245,7 +375,7 @@ const leave = (
     container.x -= ended * 90
     container.rotation = -ended * 7
     container.scale.set(left)
-  } else if (how === "shot") {
+  } else if (how === "shot" || how === "spikes") {
     container.x -= ended * 170
     container.y += -430 * ended + 900 * ended * ended
     container.rotation = -ended * 11
@@ -260,7 +390,8 @@ export const createCharacters = (): Characters => {
     jacob: make(),
   }
   const arm = new Graphics()
-  container.addChild(arm, parts.jeff.graphics, parts.jacob.graphics)
+  const alarm = new Graphics()
+  container.addChild(arm, parts.jeff.graphics, parts.jacob.graphics, alarm)
 
   const drawOne = (who: Who, scene: Scene) => {
     const { graphics, motion } = parts[who]
@@ -296,12 +427,12 @@ export const createCharacters = (): Characters => {
         ? "happy"
         : isWorried
           ? "worried"
-          : player.isTransformed
+          : player.form
             ? "effort"
             : "calm",
     }
     const unfolded = Math.min(1, motion.sinceForm / UNFOLD_SECONDS)
-    const isBridge = who === "jeff" && player.isTransformed
+    const isBridge = player.form === "bridge"
 
     graphics.clear()
     graphics.position.set(x, player.y / PIXEL)
@@ -314,6 +445,15 @@ export const createCharacters = (): Characters => {
       // Breathing
       graphics.scale.y += Math.sin(time * 4 + (who === "jeff" ? 0 : 2)) * 0.02
     }
+    if (scene.isInDanger[who] && !outcome) {
+      // They are heard and seen to panic.
+      const top = -72 - Math.abs(Math.sin(time * 9)) * 7
+      alarm
+        .roundRect(x - 4, player.y / PIXEL + top, 8, 17, 3)
+        .circle(x, player.y / PIXEL + top + 24, 4)
+        .fill(COLORS.shot)
+        .stroke({ width: 2, color: COLORS.ink })
+    }
     if (outcome?.isWon) {
       graphics.y -=
         Math.abs(Math.sin(ended * 8 + (who === "jeff" ? 0 : 1))) * 22
@@ -321,10 +461,7 @@ export const createCharacters = (): Characters => {
     if (isBridge) {
       drawBridge(graphics, player, unfolded, face)
     } else {
-      drawBody(graphics, who, player, motion, face)
-      if (player.isTransformed) {
-        drawShield(graphics, player.facing, unfolded, motion.flash)
-      }
+      drawForm(graphics, who, player, motion, face, unfolded, time)
     }
     if (outcome && !outcome.isWon && outcome.who === who) {
       leave(graphics, outcome.how, ended)
@@ -360,6 +497,9 @@ export const createCharacters = (): Characters => {
     container,
     react(event) {
       switch (event.kind) {
+        case "launch":
+          stretchTo(event.who, 1.6)
+          break
         case "jump":
           stretchTo(event.who, 1.35)
           break
@@ -379,6 +519,7 @@ export const createCharacters = (): Characters => {
       }
     },
     draw(scene) {
+      alarm.clear()
       drawArm(scene)
       drawOne("jeff", scene)
       drawOne("jacob", scene)

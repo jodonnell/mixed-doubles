@@ -7,7 +7,9 @@ const either = (a: Buttons, b: Buttons): Buttons => ({
   left: a.left || b.left,
   right: a.right || b.right,
   jump: a.jump || b.jump,
-  transform: a.transform || b.transform,
+  x: a.x || b.x,
+  y: a.y || b.y,
+  b: a.b || b.b,
   grab: a.grab || b.grab,
 })
 

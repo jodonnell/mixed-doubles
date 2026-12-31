@@ -145,6 +145,30 @@ export const createEffects = (): Effects => {
             life: 0.7,
           })
           break
+        case "smash":
+          burst({
+            x: event.at.x / PIXEL,
+            y: event.at.y / PIXEL,
+            count: 12,
+            colors: [COLORS.wood, COLORS.woodDark, COLORS.shot],
+            speed: 420,
+            size: 12,
+            life: 0.9,
+            gravity: 900,
+          })
+          shake = Math.max(shake, 12)
+          break
+        case "launch":
+          burst({
+            ...feet(event.who),
+            count: 18,
+            colors: [COLORS.jeffHat, COLORS.white],
+            speed: 260,
+            angle: UP,
+            spread: 0.9,
+          })
+          shake = Math.max(shake, 4)
+          break
         case "crumble":
           burst({
             x: event.at.x / PIXEL,

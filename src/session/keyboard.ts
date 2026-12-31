@@ -15,14 +15,18 @@ const KEYS: Both<Keys> = {
     left: "KeyA",
     right: "KeyD",
     jump: "KeyW",
-    transform: "KeyS",
+    x: "KeyQ",
+    y: "KeyS",
+    b: "KeyF",
     grab: "KeyE",
   },
   jacob: {
     left: "ArrowLeft",
     right: "ArrowRight",
     jump: "ArrowUp",
-    transform: "ArrowDown",
+    x: "ArrowDown",
+    y: "Comma",
+    b: "Period",
     grab: "Slash",
   },
 }
@@ -86,7 +90,9 @@ export const createKeyboard = ({
     left: isDown(keys.left),
     right: isDown(keys.right),
     jump: isDown(keys.jump),
-    transform: isDown(keys.transform),
+    x: isDown(keys.x),
+    y: isDown(keys.y),
+    b: isDown(keys.b),
     grab: isDown(keys.grab),
   })
 

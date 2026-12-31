@@ -7,7 +7,7 @@ import { STEPS_PER_SECOND } from "@/src/sim/pace"
 
 const lost = () => {
   const level = parseLevel(["......", "A.G...", "###..."], 0)
-  const game = createGame(level, () => ({
+  const game = createGame([level], () => ({
     jeff: NO_BUTTONS,
     jacob: { ...NO_BUTTONS, right: true },
   }))

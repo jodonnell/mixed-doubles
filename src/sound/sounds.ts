@@ -14,6 +14,8 @@ type Tone = Readonly<{
 }>
 
 export type Sounds = Readonly<{
+  /** A player is close to the void. */
+  warn: () => void
   react: (event: GameEvent) => void
 }>
 
@@ -77,6 +79,7 @@ export const createSounds = ({ start }: Speaker): Sounds => {
     })
 
   return {
+    warn: () => tune([880, 660], 0.09, "square"),
     react(event) {
       switch (event.kind) {
         case "jump": {
@@ -125,6 +128,21 @@ export const createSounds = ({ start }: Speaker): Sounds => {
             shape: "square",
             volume: 0.2,
           })
+          break
+        case "launch":
+          tone({ from: 140, to: 900, seconds: 0.3, volume: 0.6 })
+          tone({
+            from: 420,
+            to: 1300,
+            seconds: 0.22,
+            shape: "square",
+            volume: 0.12,
+          })
+          break
+        case "smash":
+          // It comes for each tile, and they add up.
+          tone({ from: 130, to: 40, seconds: 0.25, volume: 0.25 })
+          hiss(1800, 0.3, 0.25)
           break
         case "crumble":
           hiss(350, 0.22, 0.5)

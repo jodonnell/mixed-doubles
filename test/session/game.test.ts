@@ -8,7 +8,7 @@ const read = () => ({ jeff: { ...NO_BUTTONS, right: true }, jacob: NO_BUTTONS })
 
 describe("a game", () => {
   it("keeps the world of the step before, to draw between the two", () => {
-    const game = createGame(level, read)
+    const game = createGame([level], read)
     game.step()
     const first = game.current()
     game.step()
@@ -18,7 +18,7 @@ describe("a game", () => {
 
   it("waits until somebody presses a button", () => {
     let right = false
-    const game = createGame(level, () => ({
+    const game = createGame([level], () => ({
       jeff: { ...NO_BUTTONS, right },
       jacob: NO_BUTTONS,
     }))
@@ -32,13 +32,13 @@ describe("a game", () => {
     game.step()
     expect(game.isWaiting()).toBe(false)
     expect(game.current().step).toBe(2)
-    game.restart()
+    game.command("restart")
     expect(game.isWaiting()).toBe(true)
   })
 
   it("remembers its last steps, up to the ending", () => {
     const pit = parseLevel(["......", "A.G...", "#....."], 0)
-    const game = createGame(pit, read)
+    const game = createGame([pit], read)
     while (!game.current().outcome) game.step()
     const end = game.current()
     for (let i = 0; i < 10; i += 1) game.step()
@@ -48,7 +48,7 @@ describe("a game", () => {
     history
       .slice(1)
       .forEach((world, i) => expect(world.step).toBe(history[i].step + 1))
-    game.restart()
+    game.command("restart")
     expect(game.history()).toHaveLength(1)
   })
 
@@ -58,25 +58,40 @@ describe("a game", () => {
       0,
     )
     const right = { ...NO_BUTTONS, right: true }
-    const game = createGame(far, () => ({ jeff: right, jacob: right }))
+    const game = createGame([far], () => ({ jeff: right, jacob: right }))
     while (!game.current().outcome) game.step()
     const steps = game.elapsed()
-    game.restart()
+    game.command("restart")
     expect(game.current().checkpoint).toBe(0)
     game.step()
     expect(game.elapsed()).toBe(steps + 1)
-    game.startOver()
+    game.command("startOver")
     expect(game.current().checkpoint).toBeNull()
     expect(game.elapsed()).toBe(0)
   })
 
   it("starts over at once", () => {
-    const game = createGame(level, read)
+    const game = createGame([level], read)
     const start = game.current()
     game.step()
     game.step()
-    game.restart()
+    game.command("restart")
     expect(game.current()).toEqual(start)
     expect(game.previous()).toEqual(start)
+  })
+
+  it("goes to the next level after a win, and to any that is chosen", () => {
+    const short = parseLevel(["......", "AGF...", "######"], 0)
+    const right = { ...NO_BUTTONS, right: true }
+    const game = createGame([short, level, short], () => ({
+      jeff: right,
+      jacob: right,
+    }))
+    while (!game.current().outcome) game.step()
+    game.command("restart")
+    expect(game.level()).toBe(1)
+    expect(game.elapsed()).toBe(0)
+    game.command("level3")
+    expect(game.level()).toBe(2)
   })
 })

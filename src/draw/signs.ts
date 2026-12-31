@@ -1,5 +1,6 @@
 import { Container } from "pixi.js"
-import { FIRST_LEVEL_SECTIONS as SECTIONS } from "@/src/sim/firstLevel"
+import { LEVEL_1, LEVEL_2, LEVEL_3 } from "@/src/sim/levels"
+import type { Level } from "@/src/sim/level"
 import { PIXEL, TILE } from "@/src/sim/units"
 import { createLogo } from "./logo"
 import { COLORS } from "./palette"
@@ -9,7 +10,7 @@ const SIDE = TILE / PIXEL
 
 type Sign = Readonly<{
   /** The columns from the start of its section, and the rows from the top. */
-  section: keyof typeof SECTIONS
+  section: string
   column: number
   row: number
   color: number
@@ -17,7 +18,7 @@ type Sign = Readonly<{
 }>
 
 /** Help at the first of each idea. After that, players are on their own. */
-const SIGNS: readonly Sign[] = [
+const FIRST: readonly Sign[] = [
   {
     section: "bridge",
     column: 3.5,
@@ -83,13 +84,90 @@ const SIGNS: readonly Sign[] = [
   },
 ]
 
+const SECOND: readonly Sign[] = [
+  {
+    section: "ladder",
+    column: 5.5,
+    row: 6,
+    color: COLORS.jeff,
+    lines: ["Jeff: hold [Q] ladder", "Jacob: hold [↑] climb"],
+  },
+  {
+    section: "ladder",
+    column: 14,
+    row: 2.9,
+    color: COLORS.jacob,
+    lines: ["then Jacob: [/]"],
+  },
+  {
+    section: "spring",
+    column: 9,
+    row: 6,
+    color: COLORS.jeff,
+    lines: ["Jeff: hold [F] spring", "Jacob: run into it"],
+  },
+  {
+    section: "chasm",
+    column: 3.5,
+    row: 5,
+    color: COLORS.jeff,
+    lines: ["Jeff: [F] then [E] to grab on"],
+  },
+  {
+    section: "chasm",
+    column: 13,
+    row: 5,
+    color: COLORS.jacob,
+    lines: ["Jacob: hold [,] glide"],
+  },
+  {
+    section: "tower",
+    column: 5,
+    row: 6,
+    color: COLORS.white,
+    lines: ["Climb behind the shield"],
+  },
+]
+
+const THIRD: readonly Sign[] = [
+  {
+    section: "barrier",
+    column: 5,
+    row: 6,
+    color: COLORS.jacob,
+    lines: ["Jacob: hold [.] ball", "Roll far, hit hard"],
+  },
+  {
+    section: "runUp",
+    column: 5,
+    row: 6,
+    color: COLORS.white,
+    lines: ["Roll over the bridge"],
+  },
+  {
+    section: "sprint",
+    column: 3,
+    row: 6,
+    color: COLORS.shot,
+    lines: ["RUN"],
+  },
+]
+
+const LEVELS = [
+  { ...LEVEL_1, signs: FIRST },
+  { ...LEVEL_2, signs: SECOND },
+  { ...LEVEL_3, signs: THIRD },
+]
+
 export type Signs = Readonly<{
   container: Container
   draw: (time: number) => void
 }>
 
 /** The name, the keys and the signs. They are in the level. */
-export const createSigns = (): Signs => {
+export const createSigns = (level: Level): Signs => {
+  const known = LEVELS.find((each) => each.level === level)
+  const starts: Record<string, number> = known?.starts ?? {}
   const container = new Container()
   const add = (sign: Container, x: number, y: number) => {
     sign.position.set(x, y)
@@ -98,23 +176,27 @@ export const createSigns = (): Signs => {
 
   const logo = createLogo()
   add(logo.container, 480, 58)
+  const title = `Level ${LEVELS.findIndex((each) => each === known) + 1}: ${known?.name}`
+  add(board([line(title, 19)], COLORS.white), 800, 318)
   const jeff = [
     line("Jeff [A] [D] run [W] jump"),
-    line("hold [S] bridge [E] pull Jacob"),
+    line("hold [Q] ladder [S] bridge [F] spring"),
+    line("[E] pull Jacob"),
   ]
   const jacob = [
     line("Jacob [←] [→] run [↑] jump"),
-    line("hold [↓] shield [/] pull Jeff"),
+    line("hold [↓] shield [,] glider [.] ball"),
+    line("[/] pull Jeff"),
   ]
-  add(board(jeff, COLORS.jeff), 310, 200)
-  add(board(jacob, COLORS.jacob), 650, 200)
+  add(board(jeff, COLORS.jeff), 290, 236)
+  add(board(jacob, COLORS.jacob), 670, 236)
 
-  for (const { section, column, row, color, lines } of SIGNS) {
+  for (const { section, column, row, color, lines } of known?.signs ?? []) {
     const sign = board(
       lines.map((each) => line(each)),
       color,
     )
-    add(sign, (SECTIONS[section] + column) * SIDE, row * SIDE)
+    add(sign, (starts[section] + column) * SIDE, row * SIDE)
   }
   return { container, draw: logo.draw }
 }

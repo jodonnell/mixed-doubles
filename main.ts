@@ -1,6 +1,6 @@
 import "./style.css"
 import type { Result } from "./src/draw/endCard"
-import { createView, dangerOf } from "./src/draw/view"
+import { createStage, createView, dangerOf } from "./src/draw/view"
 import { createControls } from "./src/session/controls"
 import { findEvents, type GameEvent } from "./src/session/events"
 import { createOnlinePanel } from "./src/draw/onlinePanel"
@@ -18,17 +18,20 @@ import { createMusic } from "./src/sound/music"
 import { createSpeaker } from "./src/sound/speaker"
 import { createSounds } from "./src/sound/sounds"
 import type { Who } from "./src/sim/world"
-import { FIRST_LEVEL } from "./src/sim/firstLevel"
+import { LEVELS } from "./src/sim/levels"
 
 /** For how long a loss is seen as it happened, before its replay. */
 const SECONDS_TO_REPLAY = 1.8
 
-const level = FIRST_LEVEL
-const view = await createView(level)
+const stage = await createStage()
+const views = LEVELS.map((level) => createView(stage, level))
+/** Those of the level that is played. */
+const view = () => views[game.level()]
+const level = () => LEVELS[game.level()]
 const speaker = createSpeaker()
 const sounds = createSounds(speaker)
 const music = createMusic(speaker)
-const record = createRecord(localStorage)
+const records = LEVELS.map((_, i) => createRecord(localStorage, i))
 
 let score = NO_SCORE
 let result: Result | null = null
@@ -40,12 +43,14 @@ const finish = () => {
   const { outcome } = game.current()
   const steps = game.elapsed()
   if (!outcome) return
+  const record = records[game.level()]
+  const isLastLevel = game.level() === LEVELS.length - 1
   const isRecord = outcome.isWon && record.offer(steps)
-  result = { outcome, steps, best: record.best(), isRecord, score }
+  result = { outcome, steps, best: record.best(), isRecord, isLastLevel, score }
 }
 const onEvent = (event: GameEvent) => {
   score = countScore(score, event)
-  view.react(event, game.current())
+  view().react(event, game.current())
   sounds.react(event)
   if (event.kind === "win" || event.kind === "lose") finish()
 }
@@ -55,18 +60,20 @@ const setPaused = (paused: boolean) => {
   else loop.start()
 }
 const onRestart = () => {
-  view.reset(game.current())
+  views.forEach((each, i) => each.show(i === game.level()))
+  if (game.elapsed() === 0) score = NO_SCORE
+  view().reset(game.current())
   result = null
   replay = null
   sinceResult = 0
 }
 const restart = () => {
   if (isPaused) setPaused(false)
-  game.restart()
+  game.command("restart")
 }
 const startOver = () => {
   if (isPaused) setPaused(false)
-  game.startOver()
+  game.command("startOver")
 }
 /** The other player can't be made to wait. */
 const togglePause = () => !onlineGame && !result && setPaused(!isPaused)
@@ -80,7 +87,7 @@ const keyboard = createKeyboard({
   onPause: togglePause,
 })
 const controls = createControls(keyboard, onStart)
-const localGame = createGame(level, controls.read, onEvent, onRestart)
+const localGame = createGame(LEVELS, controls.read, onEvent, onRestart)
 let game: Game = localGame
 let onlineGame: OnlineGame | null = null
 const loop = createLoop({
@@ -101,7 +108,7 @@ const switchTo = (next: Game, online: OnlineGame | null) => {
   onRestart()
 }
 const online = createOnline({
-  level,
+  levels: LEVELS,
   transport: peerTransport,
   build: __BUILD__,
   guest,
@@ -119,7 +126,7 @@ const online = createOnline({
     const isOver = kind !== "playing" && kind !== "lost"
     if (isOver && onlineGame) {
       switchTo(localGame, null)
-      localGame.startOver()
+      localGame.command("startOver")
     }
   },
 })
@@ -132,6 +139,10 @@ const panel = createOnlinePanel({
   onJoin(code) {
     history.replaceState(null, "", linkToRoom(location.href, code))
     online.join(code)
+  },
+  onLevel(chosen) {
+    if (isPaused) setPaused(false)
+    game.command((["level1", "level2", "level3"] as const)[chosen])
   },
   onLeave() {
     sessionStorage.removeItem(ROOM)
@@ -165,8 +176,23 @@ const tension = () => {
     dangerOf(players.jeff, camera),
     dangerOf(players.jacob, camera),
   )
-  const progress = level.finish ? camera / level.finish : 0
+  const progress = level().finish ? camera / (level().finish ?? 1) : 0
   return Math.min(1, 0.2 + progress * 0.4 + danger * 0.8)
+}
+
+/** A beep now and then for as long as the void is close, sooner the closer it is. */
+let sinceWarning = 0
+const warn = (delta: number) => {
+  sinceWarning += delta
+  const { camera, players } = game.current()
+  const danger = Math.max(
+    dangerOf(players.jeff, camera),
+    dangerOf(players.jacob, camera),
+  )
+  if (result || isPaused || game.isWaiting() || danger < 0.15) return
+  if (sinceWarning < 0.75 - danger * 0.4) return
+  sinceWarning = 0
+  sounds.warn()
 }
 
 const advanceReplay = (delta: number) => {
@@ -174,22 +200,23 @@ const advanceReplay = (delta: number) => {
   sinceResult += delta
   if (sinceResult < SECONDS_TO_REPLAY) return
   replay ??= createReplay(game.history(), (previous, current) =>
-    findEvents(level, previous, current).forEach((event) =>
-      view.react(event, current),
+    findEvents(level(), previous, current).forEach((event) =>
+      view().react(event, current),
     ),
   )
   replay.advance(delta)
 }
 
-view.onFrame((delta) => {
+stage.onFrame((delta) => {
   controls.poll()
   loop.advance()
   advanceReplay(delta)
   tellHeldUp(delta)
+  warn(delta)
   music.play(tension(), delta)
   music.muffle(isPaused || (result !== null && !result.outcome.isWon))
   const shown = replay ?? { ...game, alpha: loop.alpha }
-  view.draw({
+  view().draw({
     previous: shown.previous(),
     current: shown.current(),
     alpha: shown.alpha(),
@@ -199,5 +226,7 @@ view.onFrame((delta) => {
     result,
   })
 })
+view().reset(game.current())
+views.forEach((each, i) => each.show(i === game.level()))
 loop.start()
 document.documentElement.dataset.started = "true"

@@ -29,7 +29,7 @@ describe("gamepads", () => {
   it("give a single one to Jacob, as Jeff has the better keys", () => {
     const { jeff, jacob } = readGamepads([pad([2, 5])])
     expect(jeff).toEqual(NO_BUTTONS)
-    expect(jacob).toEqual({ ...NO_BUTTONS, transform: true, grab: true })
+    expect(jacob).toEqual({ ...NO_BUTTONS, x: true, grab: true })
   })
 
   it("don't run by themselves when the stick isn't quite in the middle", () => {

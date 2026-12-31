@@ -9,8 +9,10 @@ const BUTTONS = {
   left: [14],
   right: [15],
   jump: [0],
-  transform: [2, 3, 7],
-  grab: [1, 4, 5],
+  x: [2],
+  y: [3],
+  b: [1],
+  grab: [4, 5, 7],
 } as const
 export const START_BUTTON = 9
 
@@ -23,7 +25,9 @@ const readGamepad = (gamepad: Gamepad | null | undefined): Buttons => {
     left: isDown(BUTTONS.left) || stick < -STICK_MOVES,
     right: isDown(BUTTONS.right) || stick > STICK_MOVES,
     jump: isDown(BUTTONS.jump),
-    transform: isDown(BUTTONS.transform),
+    x: isDown(BUTTONS.x),
+    y: isDown(BUTTONS.y),
+    b: isDown(BUTTONS.b),
     grab: isDown(BUTTONS.grab),
   }
 }

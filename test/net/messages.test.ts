@@ -11,7 +11,7 @@ import { MAX_INPUT } from "@/src/session/input"
 describe("messages", () => {
   it.each<Message>([
     { kind: "hello", build: "1", guest: "me" },
-    { kind: "welcome", who: "jeff", checkpoint: null, elapsed: 0 },
+    { kind: "welcome", who: "jeff", level: 1, checkpoint: null, elapsed: 0 },
     { kind: "refused", why: "full" },
     { kind: "input", input: MAX_INPUT, lead: -3 },
     { kind: "sum", steps: 120, sum: 5 },
@@ -28,7 +28,7 @@ describe("messages", () => {
     "{}",
     '{"kind":"input","input":-1,"lead":0}',
     `{"kind":"input","input":${MAX_INPUT + 1},"lead":0}`,
-    '{"kind":"welcome","who":"void","checkpoint":null,"elapsed":0}',
+    '{"kind":"welcome","who":"void","level":0,"checkpoint":null,"elapsed":0}',
     " ".repeat(1000),
   ])("are dropped if they are none of ours: %s", (data) => {
     expect(decode(data)).toBeNull()

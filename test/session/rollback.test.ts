@@ -5,7 +5,7 @@ import type { Input } from "@/src/session/input"
 import { createRollback, MAX_GUESSED } from "@/src/session/rollback"
 import { startRun } from "@/src/session/run"
 import { NO_BUTTONS, type Buttons } from "@/src/sim/buttons"
-import { FIRST_LEVEL } from "@/src/sim/firstLevel"
+import { LEVEL_1, LEVELS } from "@/src/sim/levels"
 import { randomBelow, seedRandom } from "@/src/sim/random"
 import type { Who, World } from "@/src/sim/world"
 import { playAsPair } from "../sim/pair"
@@ -28,9 +28,9 @@ const connect = (
   const create = (who: Who) => {
     let step = 0
     return createRollback({
-      level: FIRST_LEVEL,
+      levels: LEVELS,
       who,
-      start: startRun(FIRST_LEVEL),
+      start: startRun(LEVELS),
       readButtons: () => read(who, step++),
       send(input, lead) {
         const drawn = randomBelow(random, most - least + 1)
@@ -73,14 +73,16 @@ const mash = (who: Who, step: number): Buttons => {
     left: (bits & 7) === 1,
     right: (bits & 3) !== 0,
     jump: (bits & 4) !== 0,
-    transform: (bits & 24) === 8,
+    x: (bits & 24) === 8,
+    y: (bits & 27) === 24,
+    b: (bits & 27) === 27,
     grab: (bits & 24) === 16,
   }
 }
 
 /** What two do who know the level: the buttons of each step. */
 const solve = () => {
-  const game = play(FIRST_LEVEL)
+  const game = play(LEVEL_1.level)
   const taped: { jeff: Buttons; jacob: Buttons }[] = []
   const step = game.step
   game.step = (held) => {
@@ -114,7 +116,7 @@ describe("a game over a network", () => {
     let step = 0
     const told: GameEvent[] = []
     const local = createGame(
-      FIRST_LEVEL,
+      LEVELS,
       () => ({ jeff: read("jeff", step), jacob: read("jacob", step++) }),
       (event) => told.push(event),
     )
@@ -148,7 +150,7 @@ describe("a game over a network", () => {
   it("starts over for both when one of them wants to", () => {
     const { games, restarts, run } = connect(mash, { least: 4, most: 4 })
     run(100)
-    games.jacob.startOver()
+    games.jacob.command("startOver")
     run(12)
     expect(restarts()).toBe(2)
     expect(games.jeff.elapsed()).toBeLessThan(12)

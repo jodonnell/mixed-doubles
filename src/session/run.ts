@@ -3,10 +3,13 @@ import type { Level } from "@/src/sim/level"
 import { createWorld, stepWorld, type Both, type World } from "@/src/sim/world"
 
 /** What a player can ask for besides moving. */
-export type Command = "restart" | "startOver"
+export type Command = "restart" | "startOver" | "level1" | "level2" | "level3"
+const LEVEL_COMMANDS: readonly Command[] = ["level1", "level2", "level3"]
 
-/** Tries at the level, one after the other. It is never changed in place. */
+/** Tries at a level, one after the other. It is never changed in place. */
 export type Run = Readonly<{
+  /** Which of the levels it is, from 0. */
+  level: number
   world: World
   /** How many steps went by since the start of the level, lost ones as well. */
   elapsed: number
@@ -15,30 +18,44 @@ export type Run = Readonly<{
 }>
 
 export const startRun = (
-  level: Level,
+  levels: readonly Level[],
+  level = 0,
   checkpoint: number | null = null,
   elapsed = 0,
-): Run => ({ world: createWorld(level, checkpoint), elapsed, isWaiting: true })
+): Run => ({
+  level,
+  world: createWorld(levels[level], checkpoint),
+  elapsed,
+  isWaiting: true,
+})
 
-/** After a win there is nothing to go on with but a new game. */
-export const commandRun = (level: Level, run: Run, command: Command): Run =>
-  command === "startOver" || run.world.outcome?.isWon
-    ? startRun(level)
-    : startRun(level, run.world.checkpoint, run.elapsed)
+/** After a win there is nothing to go on with but the next level. */
+export const commandRun = (
+  levels: readonly Level[],
+  { level, world, elapsed }: Run,
+  command: Command,
+): Run => {
+  if (command === "startOver") return startRun(levels, level)
+  const chosen = LEVEL_COMMANDS.indexOf(command)
+  if (chosen >= 0) return startRun(levels, Math.min(chosen, levels.length - 1))
+  return world.outcome?.isWon
+    ? startRun(levels, (level + 1) % levels.length)
+    : startRun(levels, level, world.checkpoint, elapsed)
+}
 
 const isAnyDown = (buttons: Buttons) => Object.values(buttons).some(Boolean)
 
 /** It is the same run as before while nothing goes on. */
 export const stepRun = (
-  level: Level,
+  levels: readonly Level[],
   run: Run,
   buttons: Both<Buttons>,
 ): Run => {
   const isPressed = isAnyDown(buttons.jeff) || isAnyDown(buttons.jacob)
   if (run.isWaiting && !isPressed) return run
-  const world = stepWorld(level, run.world, buttons)
+  const world = stepWorld(levels[run.level], run.world, buttons)
   if (world === run.world) return run
-  return { world, elapsed: run.elapsed + 1, isWaiting: false }
+  return { level: run.level, world, elapsed: run.elapsed + 1, isWaiting: false }
 }
 
 /** Whether a run has just started again. */

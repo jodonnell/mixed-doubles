@@ -10,7 +10,7 @@ const run = (rows: readonly string[]) => {
   let jeff: Partial<Buttons> = {}
   let jacob: Partial<Buttons> = {}
   const game = createGame(
-    parseLevel(rows, 0),
+    [parseLevel(rows, 0)],
     () => ({
       jeff: { ...NO_BUTTONS, ...jeff },
       jacob: { ...NO_BUTTONS, ...jacob },
@@ -50,7 +50,7 @@ describe("what happens in a game", () => {
 
   it("tells when a player changes form and back", () => {
     const game = run(OPEN)
-    game.hold(10, { jeff: { transform: true } })
+    game.hold(10, { jeff: { y: true } })
     game.hold(10)
     expect(game.events).toEqual([
       { kind: "transform", who: "jeff" },
@@ -105,7 +105,7 @@ describe("what happens in a game", () => {
       "A.G......C..",
       "############",
     ])
-    game.hold(200, { jacob: { transform: true } })
+    game.hold(200, { jacob: { x: true } })
     expect(game.kinds()).toContain("fire")
     expect(game.kinds()).toContain("block")
   })

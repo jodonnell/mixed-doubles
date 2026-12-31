@@ -16,6 +16,8 @@ type PanelOptions = Readonly<{
   onHost: (who: Who) => void
   onJoin: (code: string) => void
   onLeave: () => void
+  /** By its place, from 0. Online it is for both. */
+  onLevel: (level: number) => void
 }>
 
 export type OnlinePanel = Readonly<{
@@ -50,14 +52,23 @@ export const createOnlinePanel = ({
   onHost,
   onJoin,
   onLeave,
+  onLevel,
 }: PanelOptions): OnlinePanel => {
   const panel = element("div", "online")
   document.body.appendChild(panel)
   const text = (words: string, className = "") => element("p", className, words)
   const leave = (words = "Leave") => button(words, "quiet", onLeave)
 
+  const levels = () => {
+    const row = element("div", "row levels")
+    row.append(
+      element("span", "", "Level"),
+      ...[0, 1, 2].map((i) => button(String(i + 1), "", () => onLevel(i))),
+    )
+    return row
+  }
   const showClosed = () =>
-    panel.replaceChildren(button("Play online", "main", showChoice))
+    panel.replaceChildren(levels(), button("Play online", "main", showChoice))
 
   const showChoice = () => {
     const form = element("form", "row")
@@ -113,7 +124,7 @@ export const createOnlinePanel = ({
     const name = element("strong", `name ${who}`, `You are ${NAMES[who]}`)
     const row = element("div", "row")
     row.append(name, leave())
-    panel.replaceChildren(row, text(words, "wait"))
+    panel.replaceChildren(row, levels(), text(words, "wait"))
   }
 
   showClosed()

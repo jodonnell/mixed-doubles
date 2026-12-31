@@ -33,7 +33,7 @@ export type OnlineGame = Game &
   }>
 
 type RollbackOptions = Readonly<{
-  level: Level
+  levels: readonly Level[]
   /** Whom this computer's player plays. */
   who: Who
   /** It must be the same for both. */
@@ -57,7 +57,7 @@ const keyOf = (event: GameEvent): string =>
  * steps since are run again.
  */
 export const createRollback = ({
-  level,
+  levels,
   who,
   start,
   readButtons,
@@ -106,8 +106,8 @@ export const createRollback = ({
     const buttons =
       who === "jeff" ? { jeff: my, jacob: other } : { jeff: other, jacob: my }
     const after = asked
-      ? commandRun(level, before, asked)
-      : stepRun(level, before, buttons)
+      ? commandRun(levels, before, asked)
+      : stepRun(levels, before, buttons)
     runs.push(after)
     previous = before.world
     if (isRestart(before, after)) {
@@ -115,7 +115,11 @@ export const createRollback = ({
       show("restart", step, onRestart)
       return
     }
-    for (const event of findEvents(level, before.world, after.world)) {
+    for (const event of findEvents(
+      levels[before.level],
+      before.world,
+      after.world,
+    )) {
       if (CERTAIN.has(event.kind)) continue
       show(keyOf(event), step, () => onEvent(event))
     }
@@ -131,7 +135,7 @@ export const createRollback = ({
       } else if (before !== after) {
         history.push(after.world)
         if (history.length > HISTORY_STEPS) history.shift()
-        findEvents(level, before.world, after.world)
+        findEvents(levels[before.level], before.world, after.world)
           .filter(({ kind }) => CERTAIN.has(kind))
           .forEach(onEvent)
       }
@@ -166,8 +170,8 @@ export const createRollback = ({
     },
     speed: () => 1 - Math.max(0, Math.min(5, ahead - 0.5)) * 0.03,
     isHeldUp: () => isHeldUp,
-    restart: () => (command = "restart"),
-    startOver: () => (command = "startOver"),
+    level: () => current().level,
+    command: (wanted) => (command = wanted),
     elapsed: () => current().elapsed,
     previous: () => (isHeldUp ? current().world : previous),
     current: () => current().world,

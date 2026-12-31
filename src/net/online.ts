@@ -33,7 +33,7 @@ export type Status =
   | Readonly<{ kind: "failed"; why: Failure | Refusal }>
 
 type OnlineOptions = Readonly<{
-  level: Level
+  levels: readonly Level[]
   transport: Transport
   /** Both need the same one, as others may have other rules. */
   build: string
@@ -76,7 +76,7 @@ const watch = (connection: Connection) => {
 }
 
 export const createOnline = (options: OnlineOptions): Online => {
-  const { level, transport, build, guest, onStatus } = options
+  const { levels, transport, build, guest, onStatus } = options
   /** Ends what is going on, and tells what comes late that it is over. */
   let end = () => {}
 
@@ -180,15 +180,22 @@ export const createOnline = (options: OnlineOptions): Online => {
           playing = { guest: message.guest, connection }
           old?.close()
           const last = match?.latest()
+          const level = last?.level ?? 0
           const checkpoint = last?.world.checkpoint ?? null
           const elapsed = last?.elapsed ?? 0
           connection.send(
-            encode({ kind: "welcome", who: otherOf(who), checkpoint, elapsed }),
+            encode({
+              kind: "welcome",
+              who: otherOf(who),
+              level,
+              checkpoint,
+              elapsed,
+            }),
           )
           match = playOver(
             connection,
             who,
-            startRun(level, checkpoint, elapsed),
+            startRun(levels, level, checkpoint, elapsed),
           )
         })
         connection.onClose(() => {
@@ -268,10 +275,12 @@ export const createOnline = (options: OnlineOptions): Online => {
           } else if (message.kind === "leave") {
             stop({ kind: "left" })
           } else if (message.kind === "welcome" && !match) {
-            const { checkpoint, elapsed } = message
-            if (checkpoint !== null && !level.checkpoints[checkpoint]) return
+            const { level, checkpoint, elapsed } = message
+            const { checkpoints } = levels[level] ?? {}
+            if (!checkpoints) return
+            if (checkpoint !== null && !checkpoints[checkpoint]) return
             who = message.who
-            const start = startRun(level, checkpoint, elapsed)
+            const start = startRun(levels, level, checkpoint, elapsed)
             match = playOver(connection, who, start)
           } else match?.take(message)
         })

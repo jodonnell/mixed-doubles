@@ -1,6 +1,7 @@
 import { Graphics } from "pixi.js"
 import {
   CRUMBLE_STEPS,
+  findBarriers,
   findCrumbly,
   findGates,
   findSwitches,
@@ -100,6 +101,20 @@ const drawGate = (
     .fill({ color: COLORS.white, alpha: 0.7 })
 }
 
+const drawBarrier = (graphics: Graphics, column: number, row: number) => {
+  const x = column * SIDE
+  const y = row * SIDE
+  graphics
+    .rect(x + 2, y, SIDE - 4, SIDE)
+    .fill(COLORS.wood)
+    .stroke({ width: 2.5, color: COLORS.ink })
+    .poly([x + 4, y + 34, x + 34, y + 2, x + 44, y + 2, x + 4, y + 44])
+    .fill(COLORS.shot)
+    .circle(x + 10, y + 8, 3)
+    .circle(x + SIDE - 10, y + SIDE - 8, 3)
+    .fill(COLORS.metal)
+}
+
 const drawCheckpoint = (
   graphics: Graphics,
   x: number,
@@ -125,6 +140,7 @@ const drawCheckpoint = (
 export const createBlocks = (level: Level) => {
   const graphics = new Graphics()
   const crumbly = findCrumbly(level)
+  const barriers = findBarriers(level)
   const gates = findGates(level)
   const switches = findSwitches(level)
   const openness = new Map<string, number>()
@@ -140,6 +156,9 @@ export const createBlocks = (level: Level) => {
         )
         const strength = crumb ? crumb.left / CRUMBLE_STEPS : 1
         if (strength > 0) drawSlab(graphics, column, row, strength, time)
+      }
+      for (const { column, row } of barriers) {
+        if (!blocks.smashed.includes(column)) drawBarrier(graphics, column, row)
       }
       for (const { column, row, mark } of gates) {
         const wanted = blocks.openGates.includes(mark) ? 1 : 0

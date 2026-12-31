@@ -144,7 +144,7 @@ export const drawShadow = (
   level: Level,
   player: Player,
 ) => {
-  if (player.isTransformed && player.isGrounded) return
+  if (player.form !== null && player.isGrounded) return
   const column = Math.floor(player.x / TILE)
   const row = level.rows.findIndex(
     (_, each) => each * TILE >= player.y - 1 && isSolid(level, column, each),
@@ -155,4 +155,32 @@ export const drawShadow = (
   graphics
     .ellipse(player.x / PIXEL, (row * TILE) / PIXEL + 3, 17 * size, 4 * size)
     .fill({ color: COLORS.ink, alpha: 0.35 * size })
+}
+
+export const drawSpikes = (graphics: Graphics, { spikes }: Level) => {
+  for (const { x, y } of spikes) {
+    const [middle, floor] = [x / PIXEL, y / PIXEL]
+    for (const at of [-16, 0, 16]) {
+      graphics
+        .poly([
+          middle + at - 8,
+          floor,
+          middle + at,
+          floor - 26,
+          middle + at + 8,
+          floor,
+        ])
+        .fill(COLORS.metalLight)
+        .stroke({ width: 2, color: COLORS.ink })
+        .poly([
+          middle + at - 3,
+          floor - 16,
+          middle + at,
+          floor - 26,
+          middle + at + 3,
+          floor - 16,
+        ])
+        .fill(COLORS.shot)
+    }
+  }
 }

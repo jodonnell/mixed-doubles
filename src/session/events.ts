@@ -1,3 +1,4 @@
+import { findBarriers } from "@/src/sim/blocks"
 import { overlaps } from "@/src/sim/box"
 import { isSolid, type Level, type Place } from "@/src/sim/level"
 import { shieldOf } from "@/src/sim/shield"
@@ -9,12 +10,13 @@ import type { Outcome, Who, World } from "@/src/sim/world"
 /** Something to see or hear. The game itself doesn't need it. */
 export type GameEvent =
   | Readonly<{
-      kind: "jump" | "land" | "transform" | "revert" | "pull" | "arrive"
+      kind:
+        "jump" | "launch" | "land" | "transform" | "revert" | "pull" | "arrive"
       who: Who
     }>
   /** `who` pulled the other one over just in time. */
   | Readonly<{ kind: "clutch"; who: Who }>
-  | Readonly<{ kind: "fire" | "block" | "crumble"; at: Place }>
+  | Readonly<{ kind: "fire" | "block" | "crumble" | "smash"; at: Place }>
   /** By the letter of the gate, or of several that are the same. */
   | Readonly<{ kind: "open" | "shut"; gate: string }>
   | Readonly<{ kind: "checkpoint" }>
@@ -25,10 +27,11 @@ const playerEvents = (before: World, after: World, who: Who): GameEvent[] => {
   const from = before.players[who]
   const to = after.players[who]
   const kinds = {
-    jump: to.speedY < 0 && from.speedY >= 0 && !to.isPulled,
+    launch: to.isLaunched && !from.isLaunched,
+    jump: to.speedY < 0 && from.speedY >= 0 && !to.isPulled && !to.isLaunched,
     land: to.isGrounded && !from.isGrounded,
-    transform: to.isTransformed && !from.isTransformed,
-    revert: from.isTransformed && !to.isTransformed,
+    transform: to.form !== null && to.form !== from.form,
+    revert: from.form !== null && to.form === null,
     pull: to.isPulled && !from.isPulled,
     arrive: from.isPulled && !to.isPulled,
   }
@@ -73,16 +76,29 @@ const clutchEvents = (level: Level, before: World, after: World): GameEvent[] =>
     )
     .map((who) => ({ kind: "clutch", who: who === "jeff" ? "jacob" : "jeff" }))
 
-const blockEvents = (before: World, after: World): GameEvent[] => {
+const blockEvents = (
+  level: Level,
+  before: World,
+  after: World,
+): GameEvent[] => {
   const crumbled = after.blocks.crumbs.filter(
     ({ left }, i) => left === 0 && before.blocks.crumbs[i]?.left !== 0,
   )
   const from = before.blocks.openGates
   const to = after.blocks.openGates
+  const smashed = findBarriers(level).filter(
+    ({ column }) =>
+      after.blocks.smashed.includes(column) &&
+      !before.blocks.smashed.includes(column),
+  )
   const isNew = after.checkpoint !== before.checkpoint
   return [
     ...crumbled.map(({ column, row }) => ({
       kind: "crumble" as const,
+      at: { x: (column + 0.5) * TILE, y: (row + 0.5) * TILE },
+    })),
+    ...smashed.map(({ column, row }) => ({
+      kind: "smash" as const,
       at: { x: (column + 0.5) * TILE, y: (row + 0.5) * TILE },
     })),
     ...[...to]
@@ -113,7 +129,7 @@ export const findEvents = (
         ...playerEvents(before, after, "jeff"),
         ...playerEvents(before, after, "jacob"),
         ...clutchEvents(level, before, after),
-        ...blockEvents(before, after),
+        ...blockEvents(level, before, after),
         ...shotEvents(before, after),
         ...endEvents(before, after),
       ]

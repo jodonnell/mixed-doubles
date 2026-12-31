@@ -17,7 +17,14 @@ import { drawGrass, growGrass } from "./grass"
 import { createOverlay } from "./overlay"
 import { COLORS } from "./palette"
 import { createProgress } from "./progress"
-import { drawCannon, drawFinish, drawShadow, drawShot, drawVoid } from "./props"
+import {
+  drawCannon,
+  drawFinish,
+  drawShadow,
+  drawShot,
+  drawSpikes,
+  drawVoid,
+} from "./props"
 import { createSigns } from "./signs"
 import { drawTerrain, drawTunnels } from "./terrain"
 import { FONT } from "./words"
@@ -62,11 +69,16 @@ export type View = Readonly<{
   react: (event: GameEvent, world: World) => void
   /** Forgets what was going on, as the game starts over. */
   reset: (world: World) => void
+  show: (isShown: boolean) => void
+}>
+
+export type Stage = Readonly<{
+  app: Application
   /** Calls back before each drawing, with the seconds since the last. */
   onFrame: (callback: (delta: number) => void) => void
 }>
 
-export const createView = async (level: Level): Promise<View> => {
+export const createStage = async (): Promise<Stage> => {
   const app = new Application()
   await app.init({
     background: COLORS.void,
@@ -78,7 +90,18 @@ export const createView = async (level: Level): Promise<View> => {
   // Named here, as the name of the built file has a hash in it.
   await Assets.load({ src: fontUrl, data: { family: FONT } })
   document.body.appendChild(app.canvas)
+  return {
+    app,
+    onFrame(callback) {
+      app.ticker.add(({ deltaMS }) => callback(deltaMS / 1000))
+      // The first drawing takes long, so it is done before anybody plays.
+      app.render()
+    },
+  }
+}
 
+/** The pictures of one level. */
+export const createView = ({ app }: Stage, level: Level): View => {
   const width = VOID_WIDTH + VIEW_WIDTH / PIXEL
   const height = (level.rows.length * TILE) / PIXEL
   const length = (level.columns * TILE) / PIXEL
@@ -86,7 +109,7 @@ export const createView = async (level: Level): Promise<View> => {
   const backdrop = createBackdrop(width, height, length)
   const atmosphere = createAtmosphere(level, width, height, VOID_WIDTH)
   const blades = growGrass(level)
-  const signs = createSigns()
+  const signs = createSigns(level)
   const blocks = createBlocks(level)
   const props = new Graphics()
   const grass = new Graphics()
@@ -190,6 +213,7 @@ export const createView = async (level: Level): Promise<View> => {
         recoils.set(x, recoil)
         drawCannon(props, x / PIXEL, y / PIXEL, recoil)
       }
+      drawSpikes(props, level)
       drawFinish(props, level, time)
       blocks.draw(current, time, delta)
       const ground = groundOf(level, current.blocks)
@@ -248,10 +272,6 @@ export const createView = async (level: Level): Promise<View> => {
         players.jacob.y / PIXEL - 20,
       )
     },
-    onFrame(callback) {
-      app.ticker.add(({ deltaMS }) => callback(deltaMS / 1000))
-      // The first drawing takes long, so it is done before anybody plays.
-      app.render()
-    },
+    show: (isShown) => (frame.visible = isShown),
   }
 }
