@@ -3,6 +3,9 @@ import { TILE } from "./units"
 /** A place in the level. Down is positive. */
 export type Place = Readonly<{ x: number; y: number }>
 
+/** It hangs from its top, in the middle of its tiles. */
+export type Vine = Readonly<{ x: number; top: number; bottom: number }>
+
 /** From which column the view moves how far in a step. The first is from 0. */
 export type Scroll = readonly Readonly<{ from: number; speed: number }>[]
 
@@ -18,6 +21,8 @@ export type Level = Readonly<{
   spikes: readonly Place[]
   /** Where rocks hang, the same way. They fall again and again. */
   rocks: readonly Place[]
+  /** What Jeff can climb. */
+  vines: readonly Vine[]
   /** Both start again from the last one that they reached. */
   checkpoints: readonly Place[]
   /** Both players must get past it to win. If it is missing, they can't. */
@@ -32,6 +37,7 @@ const FINISH = "F"
 const CANNON = "C"
 const SPIKES = "^"
 const ROCK = "r"
+const VINE = "v"
 const CHECKPOINT = "K"
 
 /** Every place with a mark, at the middle of its tile's lower side. */
@@ -43,6 +49,21 @@ const findAll = (rows: readonly string[], mark: string): Place[] =>
         : [],
     ),
   )
+
+/** Tiles with a vine, one above the other, are one of it. */
+const findVines = (rows: readonly string[]): Vine[] => {
+  const isTop = ({ x, y }: Place) =>
+    rows[y / TILE - 2]?.[Math.floor(x / TILE)] !== VINE
+  return findAll(rows, VINE)
+    .filter(isTop)
+    .map(({ x, y }) => {
+      const column = Math.floor(x / TILE)
+      const first = y / TILE - 1
+      const length = rows.slice(first).findIndex((row) => row[column] !== VINE)
+      const last = length < 0 ? rows.length : first + length
+      return { x, top: first * TILE, bottom: last * TILE }
+    })
+}
 
 const findOne = (rows: readonly string[], mark: string): Place => {
   const [place, ...others] = findAll(rows, mark)
@@ -56,7 +77,7 @@ const findOne = (rows: readonly string[], mark: string): Place => {
  * Reads a level that is drawn in text: `#` is solid, `A` is where Jeff (the
  * Architect) starts and `G` where Jacob (the Guardian) does. `C` is a cannon, `K` a checkpoint
  * and `F` the finish. `x` crumbles, `w` breaks when it is rammed, and `^` are spikes.
- * From `r` rocks fall. `1` is a switch for the gates that are `a`, `2`
+ * From `r` rocks fall, and `v` is a vine. `1` is a switch for the gates that are `a`, `2`
  * for `b` and so on. The rest is open.
  */
 export const parseLevel = (
@@ -75,6 +96,7 @@ export const parseLevel = (
     cannons: findAll(rows, CANNON),
     spikes: findAll(rows, SPIKES),
     rocks: findAll(rows, ROCK),
+    vines: findVines(rows),
     checkpoints: findAll(rows, CHECKPOINT).sort((a, b) => a.x - b.x),
     finish: findAll(rows, FINISH)[0]?.x ?? null,
     scroll: typeof scroll === "number" ? [{ from: 0, speed: scroll }] : scroll,
