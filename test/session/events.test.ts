@@ -3,6 +3,7 @@ import { createGame } from "@/src/session/game"
 import type { GameEvent } from "@/src/session/events"
 import { NO_BUTTONS, type Buttons } from "@/src/sim/buttons"
 import { parseLevel } from "@/src/sim/level"
+import { ROCK_STEPS } from "@/src/sim/rocks"
 
 /** Runs a game, and gives what happened in it. */
 const run = (rows: readonly string[]) => {
@@ -108,6 +109,29 @@ describe("what happens in a game", () => {
     game.hold(200, { jacob: { x: true } })
     expect(game.kinds()).toContain("fire")
     expect(game.kinds()).toContain("block")
+  })
+
+  it("tells of rocks as they shake, and as they break", () => {
+    const cave = (floor: string) => [
+      "############",
+      "....r.......",
+      "............",
+      "............",
+      "............",
+      floor,
+      "############",
+    ]
+    const dodged = run(cave("A.......G..."))
+    dodged.hold(ROCK_STEPS, { jeff: { x: true } })
+    const kinds = dodged.kinds()
+    expect(kinds.filter((kind) => kind === "rumble")).toHaveLength(1)
+    dodged.hold(ROCK_STEPS, { jeff: { x: true } })
+    expect(dodged.kinds()).toContain("shatter")
+    expect(dodged.kinds()).not.toContain("block")
+
+    const covered = run(cave("A...G......."))
+    covered.hold(2 * ROCK_STEPS, { jacob: { x: true } })
+    expect(covered.kinds()).toContain("block")
   })
 
   it("tells once who lost it, and how", () => {

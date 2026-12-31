@@ -26,7 +26,7 @@ export const boxOfRock = ({ x, y }: Place): Box => ({
 })
 
 /** How many steps ago the last rock fell from a place. */
-const sinceFall = ({ x }: Place, step: number): number =>
+export const sinceFall = ({ x }: Place, step: number): number =>
   (step + Math.floor(x / TILE) * STEPS_APART) % ROCK_STEPS
 
 /** How much the rock at a place shakes: from 0, not at all, to 1, as it falls. */

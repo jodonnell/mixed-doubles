@@ -4,6 +4,7 @@ import { bridgeOf } from "@/src/sim/bridge"
 import { BALL_SIZE } from "@/src/sim/ball"
 import { LADDER_HEIGHT } from "@/src/sim/ladder"
 import type { Player } from "@/src/sim/player"
+import { ROOF_BEHIND } from "@/src/sim/shield"
 import { PIXEL } from "@/src/sim/units"
 import type { Outcome, Who } from "@/src/sim/world"
 import { COLORS } from "./palette"
@@ -195,7 +196,12 @@ const drawShield = (
   const height = 72 * unfolded
   const x = facing * (20 - flash * 7)
   const color = flash > 0.3 ? COLORS.white : COLORS.jacobHat
+  // The roof over both of them
+  const roof = (ROOF_BEHIND / PIXEL) * unfolded
   graphics
+    .roundRect(facing > 0 ? x - 20 - roof : x, -height, roof + 20, 12, 6)
+    .fill(color)
+    .stroke({ width: 3, color: COLORS.ink })
     .roundRect(x - 11, -height, 22, height, 11)
     .fill(color)
     .stroke({ width: 3, color: COLORS.ink })
@@ -375,6 +381,11 @@ const leave = (
     container.x -= ended * 90
     container.rotation = -ended * 7
     container.scale.set(left)
+  } else if (how === "rock") {
+    // Flat, and then a slow slide out of the picture
+    const flat = Math.min(1, ended * 12)
+    container.scale.set(1 + flat * 0.9, 1 - flat * 0.82)
+    container.y += Math.max(0, ended - 0.9) * 120
   } else if (how === "shot" || how === "spikes") {
     container.x -= ended * 170
     container.y += -430 * ended + 900 * ended * ended

@@ -19,10 +19,13 @@ import { COLORS } from "./palette"
 import { createProgress } from "./progress"
 import {
   drawCannon,
+  drawFallingRocks,
   drawFinish,
+  drawHangingRocks,
   drawShadow,
   drawShot,
   drawSpikes,
+  drawVines,
   drawVoid,
 } from "./props"
 import { createSigns } from "./signs"
@@ -207,7 +210,11 @@ export const createView = ({ app }: Stage, level: Level): View => {
         jacob: dangerOf(jacob, camera * PIXEL),
       }
 
+      const inView = { left: camera, right: camera + width }
+      const ground = groundOf(level, current.blocks)
       props.clear()
+      drawVines(props, level, inView, time)
+      drawHangingRocks(props, level, ground, current.step, inView, time)
       for (const { x, y } of level.cannons) {
         const recoil = Math.max(0, (recoils.get(x) ?? 0) - delta * 4)
         recoils.set(x, recoil)
@@ -216,15 +223,22 @@ export const createView = ({ app }: Stage, level: Level): View => {
       drawSpikes(props, level)
       drawFinish(props, level, time)
       blocks.draw(current, time, delta)
-      const ground = groundOf(level, current.blocks)
       shots.clear()
       for (const player of [jeff, jacob]) drawShadow(shots, ground, player)
       for (const { x, y } of current.shots) {
         const left = x + SHOT_SPEED * (1 - alpha)
         drawShot(shots, left / PIXEL, y / PIXEL, time)
       }
+      drawFallingRocks(
+        shots,
+        ground,
+        current.rocks.map(({ x, y, speedY }) => ({
+          x,
+          y: y - speedY * (1 - alpha),
+        })),
+        time,
+      )
       grass.clear()
-      const inView = { left: camera, right: camera + width }
       drawGrass(grass, blades, inView, [jeff, jacob], time)
 
       characters.draw({

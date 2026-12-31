@@ -169,6 +169,21 @@ export const createEffects = (): Effects => {
           })
           shake = Math.max(shake, 4)
           break
+        case "shatter":
+          burst({
+            x: event.at.x / PIXEL,
+            y: event.at.y / PIXEL,
+            count: 14,
+            colors: [COLORS.rock, COLORS.dirtLight, COLORS.metalLight],
+            speed: 260,
+            size: 11,
+            life: 0.6,
+            gravity: 900,
+            angle: UP,
+            spread: 1.3,
+          })
+          shake = Math.max(shake, 3)
+          break
         case "crumble":
           burst({
             x: event.at.x / PIXEL,
@@ -204,7 +219,7 @@ export const createEffects = (): Effects => {
             y: Math.min(body(event.who).y, 520),
             count: 40,
             colors:
-              event.how === "shot"
+              event.how === "shot" || event.how === "rock"
                 ? [COLORS.shot, COLORS.shotGlow, COLORS.white]
                 : [COLORS.voidGlow, COLORS[event.who]],
             speed: 420,
@@ -212,7 +227,8 @@ export const createEffects = (): Effects => {
             life: 0.9,
             gravity: 500,
             angle: event.how === "edge" ? 0 : UP,
-            spread: event.how === "shot" ? Math.PI : 0.9,
+            spread:
+              event.how === "shot" || event.how === "rock" ? Math.PI : 0.9,
           })
           break
         case "win":

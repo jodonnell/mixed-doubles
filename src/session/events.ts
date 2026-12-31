@@ -1,11 +1,12 @@
 import { findBarriers } from "@/src/sim/blocks"
 import { overlaps } from "@/src/sim/box"
 import { isSolid, type Level, type Place } from "@/src/sim/level"
-import { shieldOf } from "@/src/sim/shield"
+import { boxOfRock, shakingOf } from "@/src/sim/rocks"
+import { roofOf, shieldOf } from "@/src/sim/shield"
 import { boxOfShot, SHOT_SPEED } from "@/src/sim/shots"
 import { TILE } from "@/src/sim/units"
 import type { Player } from "@/src/sim/player"
-import type { Outcome, Who, World } from "@/src/sim/world"
+import { VIEW_WIDTH, type Outcome, type Who, type World } from "@/src/sim/world"
 
 /** Something to see or hear. The game itself doesn't need it. */
 export type GameEvent =
@@ -16,7 +17,17 @@ export type GameEvent =
     }>
   /** `who` pulled the other one over just in time. */
   | Readonly<{ kind: "clutch"; who: Who }>
-  | Readonly<{ kind: "fire" | "block" | "crumble" | "smash"; at: Place }>
+  | Readonly<{
+      kind:
+        | "fire"
+        | "block"
+        | "crumble"
+        | "smash"
+        /** A rock is about to fall, and one has broken. */
+        | "rumble"
+        | "shatter"
+      at: Place
+    }>
   /** By the letter of the gate, or of several that are the same. */
   | Readonly<{ kind: "open" | "shut"; gate: string }>
   | Readonly<{ kind: "checkpoint" }>
@@ -53,6 +64,30 @@ const shotEvents = (before: World, after: World): GameEvent[] => {
   return [
     ...fired.map((at) => ({ kind: "fire" as const, at })),
     ...blocked.map((at) => ({ kind: "block" as const, at })),
+  ]
+}
+
+const rockEvents = (level: Level, before: World, after: World): GameEvent[] => {
+  const { camera } = after
+  const loose = level.rocks.filter(
+    (spot) =>
+      spot.x > camera &&
+      spot.x < camera + VIEW_WIDTH &&
+      shakingOf(spot, before.step) === 0 &&
+      shakingOf(spot, after.step) > 0,
+  )
+  const broken = before.rocks.filter(
+    ({ x, y }) => !after.rocks.some((rock) => rock.x === x && rock.y > y),
+  )
+  const roof = roofOf(after.players.jacob)
+  const isBlocked = ({ x, y, speedY }: World["rocks"][number]) =>
+    roof !== null && overlaps(boxOfRock({ x, y: y + 2 * speedY }), roof)
+  return [
+    ...loose.map((at) => ({ kind: "rumble" as const, at })),
+    ...broken.map(({ x, y }) => ({ kind: "shatter" as const, at: { x, y } })),
+    ...broken
+      .filter(isBlocked)
+      .map(({ x, y }) => ({ kind: "block" as const, at: { x, y } })),
   ]
 }
 
@@ -131,5 +166,6 @@ export const findEvents = (
         ...clutchEvents(level, before, after),
         ...blockEvents(level, before, after),
         ...shotEvents(before, after),
+        ...rockEvents(level, before, after),
         ...endEvents(before, after),
       ]

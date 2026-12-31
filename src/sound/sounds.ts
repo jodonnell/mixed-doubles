@@ -144,6 +144,14 @@ export const createSounds = ({ start }: Speaker): Sounds => {
           tone({ from: 130, to: 40, seconds: 0.25, volume: 0.25 })
           hiss(1800, 0.3, 0.25)
           break
+        case "rumble":
+          tone({ from: 70, to: 95, seconds: 0.4, shape: "sawtooth" })
+          hiss(240, 0.5, 0.45)
+          break
+        case "shatter":
+          tone({ from: 190, to: 60, seconds: 0.14, volume: 0.4 })
+          hiss(900, 0.2, 0.4)
+          break
         case "crumble":
           hiss(350, 0.22, 0.5)
           break

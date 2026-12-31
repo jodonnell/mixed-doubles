@@ -1,7 +1,9 @@
 import type { Graphics } from "pixi.js"
-import { isSolid, type Level } from "@/src/sim/level"
+import { ROCK_STEPS, shakingOf, sinceFall } from "@/src/sim/rocks"
+import { isSolid, type Level, type Place } from "@/src/sim/level"
 import type { Player } from "@/src/sim/player"
 import { PIXEL, TILE } from "@/src/sim/units"
+import { noise } from "./noise"
 import { COLORS } from "./palette"
 
 /** `recoil` goes from 1, as it fires, to 0. */
@@ -181,6 +183,169 @@ export const drawSpikes = (graphics: Graphics, { spikes }: Level) => {
           floor - 16,
         ])
         .fill(COLORS.shot)
+    }
+  }
+}
+
+/** A rock with a face, as it can't help it. */
+const drawRock = (
+  graphics: Graphics,
+  x: number,
+  y: number,
+  /** From 0, when it has only begun to grow, to 1. */
+  size: number,
+  angle: number,
+  isAwake: boolean,
+) => {
+  const corners = Array.from({ length: 8 }, (_, i) => {
+    const at = angle + (i * Math.PI) / 4
+    const far = (18 + noise(i, 4) * 6) * size
+    return [x + Math.cos(at) * far, y + Math.sin(at) * far]
+  }).flat()
+  graphics
+    .poly(corners)
+    .fill(COLORS.rock)
+    .stroke({ width: 3, color: COLORS.ink })
+    .ellipse(x - 5 * size, y - 11 * size, 7 * size, 3 * size)
+    .fill({ color: COLORS.white, alpha: 0.25 })
+  if (size < 0.9) return
+  for (const side of [-1, 1]) {
+    const eye = x + side * 7
+    if (isAwake) {
+      graphics
+        .circle(eye, y - 1, 5.5)
+        .fill(COLORS.white)
+        .circle(eye, y + 1.5, 2.5)
+        .fill(COLORS.ink)
+    } else {
+      graphics
+        .moveTo(eye - 4, y)
+        .lineTo(eye + 4, y)
+        .stroke({ width: 2.5, color: COLORS.ink, cap: "round" })
+    }
+  }
+  if (isAwake) graphics.ellipse(x, y + 11, 4, 4.5).fill(COLORS.ink)
+}
+
+/** Where something is about to come down. `urgency` goes from 0 to 1. */
+const drawTarget = (
+  graphics: Graphics,
+  x: number,
+  floor: number,
+  width: number,
+  urgency: number,
+  time: number,
+) => {
+  const blink = 0.55 + 0.45 * Math.sin(time * (12 + urgency * 14))
+  graphics
+    .ellipse(x, floor + 2, width * (1.5 - urgency * 0.5), 7)
+    .fill({ color: COLORS.shot, alpha: 0.25 + 0.5 * urgency * blink })
+    .stroke({ width: 2.5, color: COLORS.shot, alpha: 0.5 + 0.5 * urgency })
+}
+
+/** The y of the first ground below a place, in pixels, if there is any. */
+const floorBelow = (level: Level, { x, y }: Place): number | null => {
+  const column = Math.floor(x / TILE)
+  const row = level.rows.findIndex(
+    (_, each) => each * TILE >= y && isSolid(level, column, each),
+  )
+  return row < 0 ? null : (row * TILE) / PIXEL
+}
+
+type InView = Readonly<{ left: number; right: number }>
+
+/** The rocks that hang, up to their fall, and where they will come down. */
+export const drawHangingRocks = (
+  graphics: Graphics,
+  level: Level,
+  ground: Level,
+  step: number,
+  view: InView,
+  time: number,
+) => {
+  for (const spot of level.rocks) {
+    const [x, floor] = [spot.x / PIXEL, spot.y / PIXEL]
+    if (x < view.left - 30 || x > view.right + 30) continue
+    const shaking = shakingOf(spot, step)
+    const grown = Math.min(1, sinceFall(spot, step) / ROCK_STEPS / 0.45)
+    const shake = shaking > 0 ? Math.sin(time * 60) * (1 + shaking * 3) : 0
+    const top = floor - TILE / PIXEL
+    for (const side of [-1, 1]) {
+      graphics
+        .moveTo(x + side * 14, top)
+        .quadraticCurveTo(x + side * 16, top + 8, x + side * 9, top + 14)
+        .stroke({ width: 4, color: COLORS.dirtDark, cap: "round" })
+    }
+    drawRock(graphics, x + shake, floor - 24, grown, 0.2, shaking > 0)
+    if (shaking === 0) continue
+    for (let i = 0; i < 4; i += 1) {
+      const fallen = (time * 1.6 + i / 4) % 1
+      graphics
+        .circle(x + (noise(i, 2) - 0.5) * 36, floor + fallen * 60, 2.5)
+        .fill({ color: COLORS.dirtLight, alpha: 1 - fallen })
+    }
+    const below = floorBelow(ground, spot)
+    if (below !== null) drawTarget(graphics, x, below, 22, shaking, time)
+  }
+}
+
+export const drawFallingRocks = (
+  graphics: Graphics,
+  ground: Level,
+  rocks: readonly Place[],
+  time: number,
+) => {
+  for (const rock of rocks) {
+    const [x, y] = [rock.x / PIXEL, rock.y / PIXEL]
+    const below = floorBelow(ground, rock)
+    if (below !== null) drawTarget(graphics, x, below, 22, 1, time)
+    for (const side of [-1, 0, 1]) {
+      graphics
+        .moveTo(x + side * 13, y - 30 + Math.abs(side) * 4)
+        .lineTo(x + side * 13, y - 52)
+        .stroke({ width: 2.5, color: COLORS.white, alpha: 0.35 })
+    }
+    drawRock(graphics, x, y, 1, 0.2 + y / 60, true)
+  }
+}
+
+export const drawVines = (
+  graphics: Graphics,
+  level: Level,
+  view: InView,
+  time: number,
+) => {
+  for (const { x: middle, top: from, bottom } of level.vines) {
+    const x = middle / PIXEL
+    if (x < view.left - 30 || x > view.right + 30) continue
+    const top = from / PIXEL
+    const length = (bottom - from) / PIXEL
+    // It hangs still at its top, and swings a little at its end.
+    const at = (down: number) =>
+      x +
+      Math.sin(down / 26 + x) * 3 +
+      Math.sin(time * 1.4 + x) * 5 * (down / length) ** 2
+    for (const [width, color] of [
+      [9, COLORS.ink],
+      [5, COLORS.grassDark],
+    ]) {
+      graphics.moveTo(at(0), top)
+      for (let down = 6; down <= length; down += 6) {
+        graphics.lineTo(at(down), top + down)
+      }
+      graphics.stroke({ width, color, cap: "round", join: "round" })
+    }
+    for (let i = 0; i * 21 + 12 < length; i += 1) {
+      const down = i * 21 + 12
+      const side = i % 2 ? 1 : -1
+      const y = top + down
+      const near = at(down)
+      graphics
+        .moveTo(near, y)
+        .quadraticCurveTo(near + side * 9, y - 12, near + side * 19, y + 1)
+        .quadraticCurveTo(near + side * 8, y + 7, near, y)
+        .fill(noise(i, x) > 0.4 ? COLORS.grass : COLORS.grassDark)
+        .stroke({ width: 1.5, color: COLORS.ink })
     }
   }
 }

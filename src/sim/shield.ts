@@ -1,5 +1,5 @@
 import type { Box } from "./box"
-import { BODY_WIDTH, type Ledge, type Player } from "./player"
+import { type Ledge, type Player } from "./player"
 import { PIXEL } from "./units"
 
 const SHIELD_WIDTH = 24 * PIXEL
@@ -20,32 +20,31 @@ export const shieldOf = (jacob: Player): Box | null => {
   }
 }
 
-/** How far it reaches behind him against what falls: Jeff finds room there. */
-const ROOF_BEHIND = 60 * PIXEL
+/** How far its roof reaches behind him: Jeff finds room there. */
+export const ROOF_BEHIND = 60 * PIXEL
 const ROOF_HEIGHT = 12 * PIXEL
 
-/** What stops rocks while Jacob is a shield: it is over him, and a little behind. */
-export const roofOf = (jacob: Player): Box | null => {
-  if (jacob.form !== "shield") return null
-  const back = jacob.x - jacob.facing * ROOF_BEHIND
-  const front = jacob.x + jacob.facing * SHIELD_WIDTH
-  const top = jacob.y - SHIELD_HEIGHT
-  return {
-    left: Math.min(back, front),
-    right: Math.max(back, front),
-    top,
-    bottom: top + ROOF_HEIGHT,
-  }
-}
-
-/** Jeff can stand on the shield, and on Jacob's head behind it. */
+/** Jeff can stand on the roof of the shield. */
 export const shieldTopOf = (jacob: Player): Ledge | null => {
   if (jacob.form !== "shield") return null
-  const back = jacob.x - (jacob.facing * BODY_WIDTH) / 2
+  const back = jacob.x - jacob.facing * ROOF_BEHIND
   const front = jacob.x + jacob.facing * SHIELD_WIDTH
   return {
     left: Math.min(back, front),
     right: Math.max(back, front),
     y: jacob.y - SHIELD_HEIGHT,
   }
+}
+
+/** The roof stops rocks. */
+export const roofOf = (jacob: Player): Box | null => {
+  const ledge = shieldTopOf(jacob)
+  return (
+    ledge && {
+      left: ledge.left,
+      right: ledge.right,
+      top: ledge.y,
+      bottom: ledge.y + ROOF_HEIGHT,
+    }
+  )
 }
