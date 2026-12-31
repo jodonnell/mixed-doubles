@@ -1,4 +1,10 @@
-import { Application, Assets, Container, Graphics } from "pixi.js"
+import {
+  Application,
+  Assets,
+  Container,
+  Graphics,
+  UPDATE_PRIORITY,
+} from "pixi.js"
 import fontUrl from "@/assets/fonts/OpenSans-Medium.ttf"
 import type { GameEvent } from "@/src/session/events"
 import type { Level } from "@/src/sim/level"
@@ -82,6 +88,8 @@ export type Stage = Readonly<{
   app: Application
   /** Calls back before each drawing, with the seconds since the last. */
   onFrame: (callback: (delta: number) => void) => void
+  /** Leaves the picture as it is, which spares a slow computer. */
+  setStill: (isStill: boolean) => void
 }>
 
 export const createStage = async (): Promise<Stage> => {
@@ -96,12 +104,19 @@ export const createStage = async (): Promise<Stage> => {
   // Named here, as the name of the built file has a hash in it.
   await Assets.load({ src: fontUrl, data: { family: FONT } })
   document.body.appendChild(app.canvas)
+  let isDrawn = true
   return {
     app,
     onFrame(callback) {
       app.ticker.add(({ deltaMS }) => callback(deltaMS / 1000))
       // The first drawing takes long, so it is done before anybody plays.
       app.render()
+    },
+    setStill(isStill) {
+      if (isStill === !isDrawn) return
+      isDrawn = !isStill
+      if (isStill) app.ticker.remove(app.render, app)
+      else app.ticker.add(app.render, app, UPDATE_PRIORITY.LOW)
     },
   }
 }

@@ -251,17 +251,22 @@ const advanceReplay = (delta: number) => {
 }
 
 const padMoves = createPadMoves()
+let stillFrames = 0
 stage.onFrame((delta) => {
   const wasInMenu = menu.isOpen()
   controls.poll()
   const moves = padMoves(navigator.getGamepads(), delta)
   if (wasInMenu) moves.forEach(menu.move)
   loop.advance()
-  advanceReplay(delta)
   tellHeldUp(delta)
   warn(delta)
   music.play(tension(), delta)
   music.muffle(isPaused || (result !== null && !result.outcome.isWon))
+  // Behind the menu it stands still, once it was drawn as it is now.
+  stillFrames = menu.isOpen() && !onlineGame ? stillFrames + 1 : 0
+  stage.setStill(stillFrames > 2)
+  if (stillFrames > 2) return
+  advanceReplay(delta)
   const shown = replay ?? { ...game, alpha: loop.alpha }
   view().draw({
     previous: shown.previous(),

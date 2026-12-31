@@ -126,8 +126,7 @@ kbd {
   inset: 0;
   display: flex;
   overflow: auto;
-  background: radial-gradient(#33245ae0, #12061ff2);
-  backdrop-filter: blur(9px);
+  background: radial-gradient(#33245af2, #12061ffa);
   text-align: center;
 }
 
