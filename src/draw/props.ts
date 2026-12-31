@@ -188,7 +188,7 @@ export const drawSpikes = (graphics: Graphics, { spikes }: Level) => {
 }
 
 /** A rock with a face, as it can't help it. */
-const drawRock = (
+export const drawRock = (
   graphics: Graphics,
   x: number,
   y: number,
@@ -228,7 +228,7 @@ const drawRock = (
 }
 
 /** Where something is about to come down. `urgency` goes from 0 to 1. */
-const drawTarget = (
+export const drawTarget = (
   graphics: Graphics,
   x: number,
   floor: number,
@@ -350,4 +350,15 @@ export const drawVines = (
         .stroke({ width: 1.5, color: COLORS.ink })
     }
   }
+}
+
+/** What the Colossus throws, as it rolls through the air. */
+export const drawBoulder = (graphics: Graphics, x: number, y: number) => {
+  for (const side of [-1, 0, 1]) {
+    graphics
+      .moveTo(x - 28, y + side * 12)
+      .lineTo(x - 54 + Math.abs(side) * 8, y + side * 12)
+      .stroke({ width: 3, color: COLORS.white, alpha: 0.4 })
+  }
+  drawRock(graphics, x, y, 1, x / 22, true)
 }

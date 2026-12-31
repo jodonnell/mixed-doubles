@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import { createGame } from "@/src/session/game"
 import type { GameEvent } from "@/src/session/events"
 import { NO_BUTTONS, type Buttons } from "@/src/sim/buttons"
+import { ATTACK_STEPS } from "@/src/sim/colossus"
 import { parseLevel } from "@/src/sim/level"
 import { ROCK_STEPS } from "@/src/sim/rocks"
 
@@ -132,6 +133,44 @@ describe("what happens in a game", () => {
     const covered = run(cave("A...G......."))
     covered.hold(2 * ROCK_STEPS, { jacob: { x: true } })
     expect(covered.kinds()).toContain("block")
+  })
+
+  describe("with the Colossus behind them", () => {
+    const ruin = (floor: string) => [
+      ...Array.from({ length: 7 }, () => ".".repeat(22)),
+      floor.padEnd(20, ".") + "E.",
+      "#".repeat(22),
+    ]
+    /** Long enough for one attack, and not for a second one. */
+    const ONCE = 1.5 * ATTACK_STEPS
+    /** The game waits for the first button. */
+    const FIRST_STEP = { jacob: { right: true } }
+
+    it("tells when he aims and when he strikes", () => {
+      const game = run(ruin("....A.G...!"))
+      game.hold(1, FIRST_STEP)
+      game.hold(ONCE)
+      expect(game.kinds()).toEqual(["aim", "slam"])
+    })
+
+    it("tells when the shield stops his fist", () => {
+      const game = run(ruin("......!AG"))
+      game.hold(ONCE, { jacob: { x: true } })
+      expect(game.kinds()).toEqual(["transform", "aim", "block"])
+    })
+
+    it("tells when he throws, and when that breaks on a wall", () => {
+      const game = run(ruin("....#...A.G..>"))
+      game.hold(1, FIRST_STEP)
+      game.hold(ONCE)
+      expect(game.kinds()).toEqual(["aim", "throw", "shatter"])
+    })
+
+    it("tells when the ruins come down on him", () => {
+      const game = run(ruin("..........A.G1...a"))
+      game.hold(ONCE, { jacob: { right: true } })
+      expect(game.kinds()).toContain("ruin")
+    })
   })
 
   it("tells once who lost it, and how", () => {

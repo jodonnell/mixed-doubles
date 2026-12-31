@@ -169,6 +169,39 @@ export const createEffects = (): Effects => {
           })
           shake = Math.max(shake, 4)
           break
+        case "slam":
+          for (const side of [-1, 1]) {
+            burst({
+              x: event.at.x / PIXEL + side * 40,
+              y: event.at.y / PIXEL,
+              count: 16,
+              colors: [COLORS.dirtLight, COLORS.rock, COLORS.white],
+              speed: 420,
+              size: 12,
+              life: 0.6,
+              gravity: 700,
+              angle: side > 0 ? -0.5 : Math.PI + 0.5,
+              spread: 0.5,
+            })
+          }
+          shake = Math.max(shake, 13)
+          break
+        case "ruin":
+          burst({
+            x: camera / PIXEL + 100,
+            y: -20,
+            count: 90,
+            colors: [COLORS.metalLight, COLORS.rockLight, COLORS.dirtLight],
+            speed: 330,
+            size: 26,
+            life: 1.5,
+            gravity: 1000,
+          })
+          shake = 18
+          break
+        case "plunge":
+          shake = Math.max(shake, 8)
+          break
         case "shatter":
           burst({
             x: event.at.x / PIXEL,
@@ -212,25 +245,25 @@ export const createEffects = (): Effects => {
           })
           shake = Math.max(shake, 6)
           break
-        case "lose":
+        case "lose": {
+          const isHit = !["edge", "fall", "spikes"].includes(event.how)
           shake = 14
           burst({
             ...body(event.who),
             y: Math.min(body(event.who).y, 520),
             count: 40,
-            colors:
-              event.how === "shot" || event.how === "rock"
-                ? [COLORS.shot, COLORS.shotGlow, COLORS.white]
-                : [COLORS.voidGlow, COLORS[event.who]],
+            colors: isHit
+              ? [COLORS.shot, COLORS.shotGlow, COLORS.white]
+              : [COLORS.voidGlow, COLORS[event.who]],
             speed: 420,
             size: 8,
             life: 0.9,
             gravity: 500,
             angle: event.how === "edge" ? 0 : UP,
-            spread:
-              event.how === "shot" || event.how === "rock" ? Math.PI : 0.9,
+            spread: isHit ? Math.PI : 0.9,
           })
           break
+        }
         case "win":
           for (let i = 0; i < 6; i += 1) {
             burst({

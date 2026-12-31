@@ -178,8 +178,11 @@ const tension = () => {
     dangerOf(players.jeff, camera),
     dangerOf(players.jacob, camera),
   )
+  // Whoever has the Colossus behind them doesn't need to be told.
+  const isChased = game.current().colossus?.fallenAt === null
+  const least = isChased ? 0.7 : 0
   const progress = level().finish ? camera / (level().finish ?? 1) : 0
-  return Math.min(1, 0.2 + progress * 0.4 + danger * 0.8)
+  return Math.min(1, Math.max(least, 0.2 + progress * 0.4 + danger * 0.8))
 }
 
 /** A beep now and then for as long as the void is close, sooner the closer it is. */

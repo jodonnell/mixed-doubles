@@ -49,9 +49,7 @@ describe("the Colossus", () => {
     })
 
     it("and ends the game for whoever stays there", () => {
-      const game = play(
-        ruin("......A...G").map((row) => row.replace(".A.", "!A.")),
-      )
+      const game = play(ruin(".....!AG"))
       game.until(({ outcome }) => outcome !== null)
       expect(game.world.outcome).toEqual({
         isWon: false,
@@ -88,6 +86,14 @@ describe("the Colossus", () => {
       game.until(({ shots }) => shots.length === 0, { jacob: { x: true } })
       expect(game.world.outcome).toBeNull()
     })
+  })
+
+  it("leaves alone whoever is well past the place", () => {
+    const game = play(ruin("....!....AG"))
+    for (let i = 0; i < 2 * ATTACK_STEPS; i += 1) {
+      game.step()
+      expect(game.world.colossus?.attack).toBeNull()
+    }
   })
 
   describe("is hurt by the ruins", () => {

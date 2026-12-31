@@ -11,18 +11,18 @@ import { PIXEL, TILE } from "./units"
  * he has to be survived, until the ruins have come down on him often enough.
  */
 
-const FIST_WIDTH = 92 * PIXEL
-const FIST_HEIGHT = 84 * PIXEL
+export const FIST_WIDTH = 92 * PIXEL
+export const FIST_HEIGHT = 84 * PIXEL
 /** From how high above the ground the fist comes down. */
-const FIST_RAISED = 6 * TILE
+export const FIST_RAISED = 6 * TILE
 
 /** How long he aims, for everybody to see it. */
 export const FIST_DROPS_AT = 1.3 * STEPS_PER_SECOND
-const FIST_LANDS_AT = FIST_DROPS_AT + 9
+export const FIST_LANDS_AT = FIST_DROPS_AT + 9
 /** How long an attack takes, until he has his hand back. */
 export const ATTACK_STEPS = 2.4 * STEPS_PER_SECOND
 /** When a rock leaves his hand. */
-const THROWS_AT = 1.3 * STEPS_PER_SECOND
+export const THROWS_AT = 1.3 * STEPS_PER_SECOND
 const REST_STEPS = 1.2 * STEPS_PER_SECOND
 /** For how long he sees stars after the ruins came down on him, and after a hit on the shield. */
 const DAZED_STEPS = 3.5 * STEPS_PER_SECOND
@@ -30,10 +30,12 @@ const SORE_STEPS = STEPS_PER_SECOND
 
 /** How far into the view he can strike. */
 const REACH = { from: 3 * TILE, to: 16 * TILE }
+/** How far the players can have got past a place before he forgets about it. */
+const PAST = 2 * TILE
 /** How far into the view his feet are. */
 const STANDS_AT = TILE
 
-type Attack = Target & Readonly<{ since: number }>
+export type Attack = Target & Readonly<{ since: number }>
 
 export type Colossus = Readonly<{
   attack: Attack | null
@@ -136,7 +138,9 @@ export const stepColossus = (
     if (colossus.rest > 0) return only({ ...colossus, rest: colossus.rest - 1 })
     const target = nearest(
       level.targets.filter(
-        ({ at }) => at.x > camera + REACH.from && at.x < camera + REACH.to,
+        ({ at }) =>
+          at.x > Math.max(camera + REACH.from, middle - PAST) &&
+          at.x < camera + REACH.to,
       ),
       middle,
     )

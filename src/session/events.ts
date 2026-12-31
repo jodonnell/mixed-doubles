@@ -1,9 +1,10 @@
 import { findBarriers } from "@/src/sim/blocks"
+import { FIST_LANDS_AT, THROWS_AT } from "@/src/sim/colossus"
 import { overlaps } from "@/src/sim/box"
 import { isSolid, type Level, type Place } from "@/src/sim/level"
 import { boxOfRock, shakingOf } from "@/src/sim/rocks"
 import { roofOf, shieldOf } from "@/src/sim/shield"
-import { boxOfShot, SHOT_SPEED } from "@/src/sim/shots"
+import { boxOfShot, type Shot } from "@/src/sim/shots"
 import { TILE } from "@/src/sim/units"
 import type { Player } from "@/src/sim/player"
 import { VIEW_WIDTH, type Outcome, type Who, type World } from "@/src/sim/world"
@@ -31,6 +32,12 @@ export type GameEvent =
   /** By the letter of the gate, or of several that are the same. */
   | Readonly<{ kind: "open" | "shut"; gate: string }>
   | Readonly<{ kind: "checkpoint" }>
+  /** The Colossus picks a target, strikes the ground, and throws. */
+  | Readonly<{ kind: "aim"; by: "fist" | "throw"; at: Place }>
+  | Readonly<{ kind: "slam" | "throw"; at: Place }>
+  /** The ruins come down on him, for the first time or a later one. */
+  | Readonly<{ kind: "ruin"; count: number }>
+  | Readonly<{ kind: "plunge" }>
   | (Readonly<{ kind: "lose" }> & Omit<Outcome & { isWon: false }, "isWon">)
   | Readonly<{ kind: "win" }>
 
@@ -52,18 +59,32 @@ const playerEvents = (before: World, after: World, who: Who): GameEvent[] => {
 }
 
 const shotEvents = (before: World, after: World): GameEvent[] => {
-  const moved = before.shots.map(({ x, y }) => ({ x: x - SHOT_SPEED, y }))
+  const moved = before.shots.map((shot) => ({
+    ...shot,
+    x: shot.x + shot.speedX,
+  }))
   const isIn = (shots: readonly Place[], { x, y }: Place) =>
     shots.some((shot) => shot.x === x && shot.y === y)
   const shield = shieldOf(after.players.jacob)
-  const fired = after.shots.filter((shot) => !isIn(moved, shot))
+  // What the Colossus throws has an event of its own.
+  const fired = after.shots.filter(
+    (shot) => shot.speedX < 0 && !isIn(moved, shot),
+  )
+  /** What he threw breaks, unless it only leaves the view. */
+  const broken = moved.filter(
+    (shot: Shot) =>
+      shot.speedX > 0 &&
+      shot.x < after.camera + VIEW_WIDTH &&
+      !isIn(after.shots, shot),
+  )
   const blocked = moved.filter(
     (shot) =>
       shield && overlaps(boxOfShot(shot), shield) && !isIn(after.shots, shot),
   )
   return [
-    ...fired.map((at) => ({ kind: "fire" as const, at })),
-    ...blocked.map((at) => ({ kind: "block" as const, at })),
+    ...fired.map(({ x, y }) => ({ kind: "fire" as const, at: { x, y } })),
+    ...blocked.map(({ x, y }) => ({ kind: "block" as const, at: { x, y } })),
+    ...broken.map(({ x, y }) => ({ kind: "shatter" as const, at: { x, y } })),
   ]
 }
 
@@ -146,6 +167,27 @@ const blockEvents = (
   ]
 }
 
+const colossusEvents = (before: World, after: World): GameEvent[] => {
+  const [from, to] = [before.colossus, after.colossus]
+  if (!from || !to) return []
+  const { attack } = to
+  if (from.fallenAt === null && to.fallenAt !== null) {
+    return [{ kind: "plunge" }]
+  }
+  if (to.hits.length > from.hits.length) {
+    return [{ kind: "ruin", count: to.hits.length }]
+  }
+  if (from.attack && !attack && to.dazed > 0) {
+    return [{ kind: "block", at: from.attack.at }]
+  }
+  if (!attack) return []
+  const { kind, at, since } = attack
+  if (since === 0) return [{ kind: "aim", by: kind, at }]
+  if (kind === "fist" && since === FIST_LANDS_AT) return [{ kind: "slam", at }]
+  if (kind === "throw" && since === THROWS_AT) return [{ kind: "throw", at }]
+  return []
+}
+
 const endEvents = (before: World, { outcome }: World): GameEvent[] => {
   if (before.outcome || !outcome) return []
   if (outcome.isWon) return [{ kind: "win" }]
@@ -167,5 +209,6 @@ export const findEvents = (
         ...blockEvents(level, before, after),
         ...shotEvents(before, after),
         ...rockEvents(level, before, after),
+        ...colossusEvents(before, after),
         ...endEvents(before, after),
       ]

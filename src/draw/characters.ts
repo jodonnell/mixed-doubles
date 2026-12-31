@@ -381,11 +381,15 @@ const leave = (
     container.x -= ended * 90
     container.rotation = -ended * 7
     container.scale.set(left)
-  } else if (how === "rock") {
+  } else if (how === "rock" || how === "fist") {
     // Flat, and then a slow slide out of the picture
     const flat = Math.min(1, ended * 12)
     container.scale.set(1 + flat * 0.9, 1 - flat * 0.82)
     container.y += Math.max(0, ended - 0.9) * 120
+  } else if (how === "boulder") {
+    container.x += ended * 340
+    container.y += -300 * ended + 800 * ended * ended
+    container.rotation = ended * 14
   } else if (how === "shot" || how === "spikes") {
     container.x -= ended * 170
     container.y += -430 * ended + 900 * ended * ended

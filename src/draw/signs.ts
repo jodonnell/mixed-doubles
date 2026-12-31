@@ -272,8 +272,13 @@ const SIGNS = new Map<Level, readonly Sign[]>([
 
 export type Signs = Readonly<{
   container: Container
-  draw: (time: number) => void
+  /** Shows them, as the view has moved on by so many pixels. */
+  draw: (time: number, camera: number) => void
 }>
+
+/** How far into the view the Colossus hides a sign, and over what distance it fades. */
+const HIDDEN_AT = 260
+const FADES_OVER = 90
 
 /** The name, the keys and the signs. They are in the level. */
 export const createSigns = (level: Level): Signs => {
@@ -309,5 +314,19 @@ export const createSigns = (level: Level): Signs => {
     )
     add(sign, (starts[section] + column) * SIDE, row * SIDE)
   }
-  return { container, draw: logo.draw }
+  return {
+    container,
+    draw: (time, camera) => {
+      logo.draw(time)
+      // They would be written on his face.
+      if (level.chaseEnd === null) return
+      for (const sign of container.children) {
+        const left = sign.x - sign.width / 2 - camera
+        sign.alpha = Math.max(
+          0,
+          Math.min(1, (left - HIDDEN_AT) / FADES_OVER + 1),
+        )
+      }
+    },
+  }
 }

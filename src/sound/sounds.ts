@@ -148,6 +148,36 @@ export const createSounds = ({ start }: Speaker): Sounds => {
           tone({ from: 70, to: 95, seconds: 0.4, shape: "sawtooth" })
           hiss(240, 0.5, 0.45)
           break
+        case "aim":
+          // He clears his throat.
+          tone({ from: 62, to: 118, seconds: 0.7, shape: "sawtooth" })
+          tone({ from: 66, to: 90, seconds: 0.8, shape: "square", volume: 0.2 })
+          if (event.by === "throw") tune([660, 880, 660, 880], 0.08, "square")
+          break
+        case "slam":
+          tone({ from: 120, to: 28, seconds: 0.5, volume: 0.9 })
+          hiss(700, 0.45, 0.6)
+          break
+        case "throw":
+          tone({ from: 420, to: 140, seconds: 0.45, volume: 0.4 })
+          hiss(1600, 0.35, 0.3)
+          break
+        case "ruin":
+          tone({ from: 150, to: 25, seconds: 0.9, volume: 0.9 })
+          hiss(1200, 1.1, 0.7)
+          tone({
+            from: 240,
+            to: 120,
+            seconds: 0.6,
+            shape: "sawtooth",
+            volume: 0.35,
+            after: 0.25,
+          })
+          break
+        case "plunge":
+          tone({ from: 1100, to: 90, seconds: 1.9, volume: 0.35, after: 0.9 })
+          tone({ from: 90, to: 22, seconds: 0.9, volume: 0.9, after: 2.7 })
+          break
         case "shatter":
           tone({ from: 190, to: 60, seconds: 0.14, volume: 0.4 })
           hiss(900, 0.2, 0.4)

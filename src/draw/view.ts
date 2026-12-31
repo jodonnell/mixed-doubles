@@ -3,13 +3,13 @@ import fontUrl from "@/assets/fonts/OpenSans-Medium.ttf"
 import type { GameEvent } from "@/src/session/events"
 import type { Level } from "@/src/sim/level"
 import type { Player } from "@/src/sim/player"
-import { SHOT_SPEED } from "@/src/sim/shots"
 import { PIXEL, TILE } from "@/src/sim/units"
 import { VIEW_WIDTH, type World } from "@/src/sim/world"
 import { groundOf } from "@/src/sim/blocks"
 import { createAtmosphere } from "./atmosphere"
 import { createBlocks } from "./blocks"
 import { createBackdrop } from "./backdrop"
+import { createColossusView } from "./colossus"
 import { createCharacters } from "./characters"
 import { createEffects } from "./effects"
 import { createEndCard, type Result } from "./endCard"
@@ -18,6 +18,7 @@ import { createOverlay } from "./overlay"
 import { COLORS } from "./palette"
 import { createProgress } from "./progress"
 import {
+  drawBoulder,
   drawCannon,
   drawFallingRocks,
   drawFinish,
@@ -36,6 +37,8 @@ import { FONT } from "./words"
 const VOID_WIDTH = 72
 /** From how close to the void a player is in danger, in pixels. */
 const DANGER = 140
+/** What the Colossus says each time that the ruins hit him. */
+const OUCHES = ["OUCH!", "MY CROWN!", "NOT AGAIN!"]
 /** How much closer a replay looks. */
 const REPLAY_ZOOM = 1.5
 
@@ -119,6 +122,10 @@ export const createView = ({ app }: Stage, level: Level): View => {
   const shots = new Graphics()
   const characters = createCharacters()
   const effects = createEffects()
+  const colossus =
+    level.chaseEnd === null
+      ? null
+      : createColossusView(VOID_WIDTH, length, height)
   const scenery = new Container()
   scenery.addChild(
     drawTunnels(level),
@@ -127,6 +134,7 @@ export const createView = ({ app }: Stage, level: Level): View => {
     blocks.graphics,
     signs.container,
     shots,
+    ...(colossus ? [colossus.front] : []),
     characters.container,
     grass,
     effects.graphics,
@@ -140,7 +148,13 @@ export const createView = ({ app }: Stage, level: Level): View => {
 
   /** Everything that a replay looks at from closer by. */
   const stage = new Container()
-  stage.addChild(backdrop.container, scenery, atmosphere.container, theVoid)
+  stage.addChild(
+    backdrop.container,
+    ...(colossus ? [colossus.behind] : []),
+    scenery,
+    atmosphere.container,
+    theVoid,
+  )
   const mask = new Graphics().rect(0, 0, width, height).fill(0xffffff)
   const frame = new Container()
   frame.addChild(
@@ -200,7 +214,8 @@ export const createView = ({ app }: Stage, level: Level): View => {
       const shaken = effects.draw(delta)
       scenery.position.set(VOID_WIDTH - camera + shaken.x, shaken.y)
       backdrop.draw(camera, time)
-      signs.draw(time)
+      signs.draw(time, camera)
+      colossus?.draw(current, alpha, camera, time, delta)
 
       const [jeff, jacob] = (["jeff", "jacob"] as const).map((who) =>
         playerBetween(previous.players[who], current.players[who], alpha),
@@ -225,9 +240,10 @@ export const createView = ({ app }: Stage, level: Level): View => {
       shots.clear()
       drawHangingRocks(props, shots, level, ground, current.step, inView, time)
       for (const player of [jeff, jacob]) drawShadow(shots, ground, player)
-      for (const { x, y } of current.shots) {
-        const left = x + SHOT_SPEED * (1 - alpha)
-        drawShot(shots, left / PIXEL, y / PIXEL, time)
+      for (const { x, y, speedX } of current.shots) {
+        const at = (x - speedX * (1 - alpha)) / PIXEL
+        if (speedX < 0) drawShot(shots, at, y / PIXEL, time)
+        else drawBoulder(shots, at, y / PIXEL)
       }
       drawFallingRocks(
         shots,
@@ -266,9 +282,17 @@ export const createView = ({ app }: Stage, level: Level): View => {
     react(event, world) {
       characters.react(event)
       effects.react(event, world)
+      colossus?.react(event)
       if (event.kind === "fire") recoils.set(event.at.x, 1)
       if (event.kind === "checkpoint") {
         overlay.popUp("CHECKPOINT", COLORS.good, width / 2, 170)
+      }
+      if (event.kind === "aim" && event.by === "throw") {
+        overlay.popUp("BEHIND YOU!", COLORS.shot, 420, 60)
+      }
+      if (event.kind === "ruin") {
+        const words = OUCHES[Math.min(event.count, OUCHES.length) - 1]
+        overlay.popUp(words, COLORS.sun, 250, 110)
       }
       if (event.kind === "clutch") {
         const { x, y } = world.players[event.who]
@@ -279,6 +303,7 @@ export const createView = ({ app }: Stage, level: Level): View => {
     reset({ camera: start, players }) {
       characters.reset()
       effects.reset()
+      colossus?.reset()
       recoils.clear()
       zoom = 1
       overlay.openFrom(

@@ -5,6 +5,8 @@ export const COLORS = {
   sun: 0xffd9a0,
   hills: [0x633d80, 0x47306c, 0x33245a],
   rock: 0x8a5a94,
+  rockDark: 0x63406f,
+  rockLight: 0xa678ad,
   dirt: 0x5b3b52,
   dirtDark: 0x482d45,
   dirtLight: 0x6f4a62,
