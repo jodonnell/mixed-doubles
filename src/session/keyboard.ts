@@ -58,6 +58,8 @@ export const createKeyboard = ({
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.metaKey || event.ctrlKey || event.altKey) return
     if (!OWN_KEYS.has(event.code)) return
+    // Someone is typing a room's code.
+    if ((event.target as Element | null)?.tagName === "INPUT") return
     // The arrows would scroll the page, and the slash opens a search in Firefox.
     event.preventDefault()
     if (event.repeat) return

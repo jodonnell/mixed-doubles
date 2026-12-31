@@ -13,6 +13,8 @@ const either = (a: Buttons, b: Buttons): Buttons => ({
 
 export type Controls = Readonly<{
   read: () => Both<Buttons>
+  /** All of it for one player, who has this computer to themselves. */
+  readAll: () => Buttons
   /** Looks for a press of Start, which steps don't see while the game is paused. */
   poll: () => void
 }>
@@ -23,14 +25,19 @@ export const createControls = (
   onStart: () => void,
 ): Controls => {
   let wasStartDown = false
+  const read = () => {
+    const keys = keyboard.read()
+    const pads = readGamepads(navigator.getGamepads())
+    return {
+      jeff: either(keys.jeff, pads.jeff),
+      jacob: either(keys.jacob, pads.jacob),
+    }
+  }
   return {
-    read() {
-      const keys = keyboard.read()
-      const pads = readGamepads(navigator.getGamepads())
-      return {
-        jeff: either(keys.jeff, pads.jeff),
-        jacob: either(keys.jacob, pads.jacob),
-      }
+    read,
+    readAll() {
+      const { jeff, jacob } = read()
+      return either(jeff, jacob)
     },
     poll() {
       const isStartDown = navigator

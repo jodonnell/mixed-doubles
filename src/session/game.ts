@@ -1,15 +1,16 @@
-import { findEvents, type GameEvent } from "./events"
-import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import type { Buttons } from "@/src/sim/buttons"
 import type { Level } from "@/src/sim/level"
-import { createWorld, stepWorld, type Both, type World } from "@/src/sim/world"
+import { STEPS_PER_SECOND } from "@/src/sim/pace"
+import type { Both, World } from "@/src/sim/world"
+import { findEvents, type GameEvent } from "./events"
+import { commandRun, startRun, stepRun, type Command } from "./run"
 
 /** How many steps are remembered: enough to see again how it was lost. */
-const HISTORY_STEPS = 2.5 * STEPS_PER_SECOND
+export const HISTORY_STEPS = 2.5 * STEPS_PER_SECOND
 
 export type Game = Readonly<{
   step: () => void
-  /** Goes on from the last checkpoint. */
+  /** Goes on from the last checkpoint, or from the start after a win. */
   restart: () => void
   /** Goes back to the start of the level. */
   startOver: () => void
@@ -24,47 +25,38 @@ export type Game = Readonly<{
   isWaiting: () => boolean
 }>
 
-const isAnyDown = (buttons: Buttons) => Object.values(buttons).some(Boolean)
-
 /** Both players on this computer. It waits for the first press of a button. */
 export const createGame = (
   level: Level,
   readButtons: () => Both<Buttons>,
   onEvent: (event: GameEvent) => void = () => {},
+  onRestart: () => void = () => {},
 ): Game => {
-  let current = createWorld(level)
-  let previous = current
-  let history = [current]
-  let isWaiting = true
-  let elapsed = 0
-  const startAt = (checkpoint: number | null) => {
-    current = createWorld(level, checkpoint)
-    previous = current
-    history = [current]
-    isWaiting = true
+  let run = startRun(level)
+  let previous = run.world
+  let history = [run.world]
+  const command = (wanted: Command) => {
+    run = commandRun(level, run, wanted)
+    previous = run.world
+    history = [run.world]
+    onRestart()
   }
   return {
     step() {
-      const buttons = readButtons()
-      isWaiting &&= !isAnyDown(buttons.jeff) && !isAnyDown(buttons.jacob)
-      if (isWaiting) return
-      previous = current
-      current = stepWorld(level, current, buttons)
-      if (current === previous) return
-      elapsed += 1
-      history.push(current)
+      const next = stepRun(level, run, readButtons())
+      previous = run.world
+      if (next === run) return
+      run = next
+      history.push(run.world)
       if (history.length > HISTORY_STEPS) history.shift()
-      findEvents(level, previous, current).forEach(onEvent)
+      findEvents(level, previous, run.world).forEach(onEvent)
     },
-    restart: () => startAt(current.checkpoint),
-    startOver() {
-      startAt(null)
-      elapsed = 0
-    },
-    elapsed: () => elapsed,
+    restart: () => command("restart"),
+    startOver: () => command("startOver"),
+    elapsed: () => run.elapsed,
     previous: () => previous,
-    current: () => current,
+    current: () => run.world,
     history: () => history,
-    isWaiting: () => isWaiting,
+    isWaiting: () => run.isWaiting,
   }
 }
