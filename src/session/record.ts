@@ -1,4 +1,4 @@
-const KEY = "shape-happens-best-3"
+const KEY = "shape-happens-best-4"
 
 export type Record = Readonly<{
   /** The fewest steps that a win took, if there was one. */

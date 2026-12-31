@@ -11,6 +11,7 @@ import { createGame, type Game } from "./src/session/game"
 import type { OnlineGame } from "./src/session/rollback"
 import { createKeyboard } from "./src/session/keyboard"
 import { createLoop } from "./src/session/loop"
+import { LEVEL_COMMANDS } from "./src/session/run"
 import { createRecord } from "./src/session/record"
 import { createReplay, type Replay } from "./src/session/replay"
 import { countScore, NO_SCORE } from "./src/session/score"
@@ -135,6 +136,7 @@ const host = (code: string, who: Who) => {
   online.host(code, who)
 }
 const panel = createOnlinePanel({
+  levels: LEVELS.length,
   onHost: (who) => host(createRoomCode(), who),
   onJoin(code) {
     history.replaceState(null, "", linkToRoom(location.href, code))
@@ -142,7 +144,7 @@ const panel = createOnlinePanel({
   },
   onLevel(chosen) {
     if (isPaused) setPaused(false)
-    game.command((["level1", "level2", "level3"] as const)[chosen])
+    game.command(LEVEL_COMMANDS[chosen])
   },
   onLeave() {
     sessionStorage.removeItem(ROOM)

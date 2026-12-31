@@ -13,6 +13,8 @@ const FAILURES = {
 }
 
 type PanelOptions = Readonly<{
+  /** How many there are. */
+  levels: number
   onHost: (who: Who) => void
   onJoin: (code: string) => void
   onLeave: () => void
@@ -49,6 +51,7 @@ const button = (text: string, className: string, onClick: () => void) => {
 
 /** The room, in the corner over the game. */
 export const createOnlinePanel = ({
+  levels: count,
   onHost,
   onJoin,
   onLeave,
@@ -63,7 +66,9 @@ export const createOnlinePanel = ({
     const row = element("div", "row levels")
     row.append(
       element("span", "", "Level"),
-      ...[0, 1, 2].map((i) => button(String(i + 1), "", () => onLevel(i))),
+      ...Array.from({ length: count }, (_, i) =>
+        button(String(i + 1), "", () => onLevel(i)),
+      ),
     )
     return row
   }

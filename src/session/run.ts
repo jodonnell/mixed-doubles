@@ -2,9 +2,17 @@ import type { Buttons } from "@/src/sim/buttons"
 import type { Level } from "@/src/sim/level"
 import { createWorld, stepWorld, type Both, type World } from "@/src/sim/world"
 
+/** To choose a level, in their order. */
+export const LEVEL_COMMANDS = [
+  "level1",
+  "level2",
+  "level3",
+  "level4",
+  "level5",
+  "level6",
+] as const
 /** What a player can ask for besides moving. */
-export type Command = "restart" | "startOver" | "level1" | "level2" | "level3"
-const LEVEL_COMMANDS: readonly Command[] = ["level1", "level2", "level3"]
+export type Command = "restart" | "startOver" | (typeof LEVEL_COMMANDS)[number]
 
 /** Tries at a level, one after the other. It is never changed in place. */
 export type Run = Readonly<{
@@ -36,7 +44,7 @@ export const commandRun = (
   command: Command,
 ): Run => {
   if (command === "startOver") return startRun(levels, level)
-  const chosen = LEVEL_COMMANDS.indexOf(command)
+  const chosen = LEVEL_COMMANDS.findIndex((each) => each === command)
   if (chosen >= 0) return startRun(levels, Math.min(chosen, levels.length - 1))
   return world.outcome?.isWon
     ? startRun(levels, (level + 1) % levels.length)

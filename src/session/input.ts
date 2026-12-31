@@ -20,8 +20,11 @@ const COMMANDS: Record<Command, number> = {
   level1: 512,
   level2: 1024,
   level3: 2048,
+  level4: 4096,
+  level5: 8192,
+  level6: 16384,
 }
-export const MAX_INPUT = 4095
+export const MAX_INPUT = 32767
 
 export const toInput = (buttons: Buttons, command: Command | null): Input =>
   (buttons.left ? BITS.left : 0) |
