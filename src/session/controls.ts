@@ -1,6 +1,6 @@
 import type { Buttons } from "@/src/sim/buttons"
 import type { Both } from "@/src/sim/world"
-import { readGamepads, START_BUTTON } from "./gamepads"
+import { MENU_BUTTON, readGamepads, START_BUTTON } from "./gamepads"
 import type { Keyboard } from "./keyboard"
 
 const either = (a: Buttons, b: Buttons): Buttons => ({
@@ -17,19 +17,31 @@ export type Controls = Readonly<{
   read: () => Both<Buttons>
   /** All of it for one player, who has this computer to themselves. */
   readAll: () => Buttons
-  /** Looks for a press of Start, which steps don't see while the game is paused. */
+  /** Looks for a press of Start or Select, which steps don't see during a pause. */
   poll: () => void
+  /** Overlooks the gamepads until all is let go: what closed the menu isn't a jump. */
+  ignoreHeld: () => void
 }>
 
 /** Keyboard and gamepads together: whatever is pressed on either counts. */
 export const createControls = (
   keyboard: Keyboard,
   onStart: () => void,
+  onMenu: () => void,
 ): Controls => {
   let wasStartDown = false
+  let wasMenuDown = false
+  let isIgnoring = false
+  const isDown = (button: number) =>
+    navigator.getGamepads().some((pad) => pad?.buttons[button]?.pressed)
   const read = () => {
     const keys = keyboard.read()
     const pads = readGamepads(navigator.getGamepads())
+    if (isIgnoring) {
+      const all = Object.values(either(pads.jeff, pads.jacob))
+      isIgnoring = all.some(Boolean)
+      if (isIgnoring) return keys
+    }
     return {
       jeff: either(keys.jeff, pads.jeff),
       jacob: either(keys.jacob, pads.jacob),
@@ -42,11 +54,13 @@ export const createControls = (
       return either(jeff, jacob)
     },
     poll() {
-      const isStartDown = navigator
-        .getGamepads()
-        .some((pad) => pad?.buttons[START_BUTTON]?.pressed)
+      const isStartDown = isDown(START_BUTTON)
+      const isMenuDown = isDown(MENU_BUTTON)
       if (isStartDown && !wasStartDown) onStart()
+      if (isMenuDown && !wasMenuDown) onMenu()
       wasStartDown = isStartDown
+      wasMenuDown = isMenuDown
     },
+    ignoreHeld: () => (isIgnoring = true),
   }
 }

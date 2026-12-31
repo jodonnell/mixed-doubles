@@ -16,6 +16,8 @@ type Tone = Readonly<{
 export type Sounds = Readonly<{
   /** A player is close to the void. */
   warn: () => void
+  /** In the menu: on to another button, a press of it, and back. */
+  menu: (move: "go" | "press" | "back") => void
   react: (event: GameEvent) => void
 }>
 
@@ -23,7 +25,7 @@ export type Sounds = Readonly<{
 const PITCH: Record<Who, number> = { jeff: 1.25, jacob: 0.9 }
 
 /** Sounds that are made as they are needed, so there are no files to load. */
-export const createSounds = ({ start }: Speaker): Sounds => {
+export const createSounds = ({ start, isStarted }: Speaker): Sounds => {
   /** Swells at once, and fades out. */
   const fade = (volume: number, at: number, seconds: number): GainNode => {
     const { context, output } = start()
@@ -79,6 +81,13 @@ export const createSounds = ({ start }: Speaker): Sounds => {
     })
 
   return {
+    menu(move) {
+      // A browser would complain of a sound before anything was pressed.
+      if (move === "go" && !isStarted()) return
+      if (move === "go") tune([440], 0.05, "triangle")
+      if (move === "press") tune([523, 784], 0.06, "triangle")
+      if (move === "back") tune([523, 392], 0.06, "triangle")
+    },
     warn: () => tune([880, 660], 0.09, "square"),
     react(event) {
       switch (event.kind) {

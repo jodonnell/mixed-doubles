@@ -21,16 +21,19 @@ describe("the keyboard", () => {
   let mutes = 0
   let pauses = 0
   let fresh = 0
+  let menus = 0
   beforeEach(() => {
     restarts = 0
     mutes = 0
     pauses = 0
     fresh = 0
+    menus = 0
     keyboard = createKeyboard({
       onRestart: () => (restarts += 1),
       onMute: () => (mutes += 1),
       onStartOver: () => (fresh += 1),
       onPause: () => (pauses += 1),
+      onMenu: () => (menus += 1),
     })
   })
   afterEach(() => keyboard.stop())
@@ -73,9 +76,11 @@ describe("the keyboard", () => {
     expect(restarts).toBe(0)
   })
 
-  it.each(["KeyP", "Escape"])("pauses with %s", (code) => {
-    press(code)
-    expect(pauses).toBe(1)
+  it("pauses with P, and opens the menu with Escape", () => {
+    press("KeyP")
+    expect([pauses, menus]).toEqual([1, 0])
+    press("Escape")
+    expect([pauses, menus]).toEqual([1, 1])
   })
 
   it("starts over with T", () => {

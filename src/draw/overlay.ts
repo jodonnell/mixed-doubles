@@ -36,10 +36,13 @@ export const createOverlay = (width: number, height: number): Overlay => {
   paused.anchor.set(0.5)
   paused.position.set(width / 2, height * 0.36)
   const help = board(
-    [line("[P] go on   [R] checkpoint   [T] start over   [M] sound", 18)],
+    [
+      line("[P] go on   [R] checkpoint   [T] start over", 18),
+      line("[Esc] menu   [M] sound", 18),
+    ],
     COLORS.white,
   )
-  help.position.set(width / 2, height * 0.36 + 116)
+  help.position.set(width / 2, height * 0.36 + 154)
   pause.addChild(
     new Graphics()
       .rect(0, 0, width, height)

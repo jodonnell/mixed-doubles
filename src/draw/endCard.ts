@@ -2,6 +2,7 @@ import { Container, Graphics } from "pixi.js"
 import { friendshipOf, starsOf, titleOf, type Score } from "@/src/session/score"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import type { Outcome, Who } from "@/src/sim/world"
+import { NAMES } from "./names"
 import { COLORS } from "./palette"
 import { line, words } from "./words"
 
@@ -9,7 +10,6 @@ const WIDTH = 500
 const HEIGHT = 262
 /** It lets the mishap be seen first. */
 const WAIT_SECONDS = 0.7
-const NAMES: Record<Who, string> = { jeff: "Jeff", jacob: "Jacob" }
 
 /** They take turns, so that losing often stays bearable. */
 const REMARKS = {

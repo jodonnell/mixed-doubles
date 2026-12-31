@@ -3,7 +3,8 @@ import type { Result } from "./src/draw/endCard"
 import { createStage, createView, dangerOf } from "./src/draw/view"
 import { createControls } from "./src/session/controls"
 import { findEvents, type GameEvent } from "./src/session/events"
-import { createOnlinePanel } from "./src/draw/onlinePanel"
+import { createCorner } from "./src/draw/corner"
+import { createMenu } from "./src/draw/menu"
 import { createOnline } from "./src/net/online"
 import { peerTransport } from "./src/net/peerTransport"
 import { createRoomCode, linkToRoom, roomInLink } from "./src/net/rooms"
@@ -11,6 +12,7 @@ import { createGame, type Game } from "./src/session/game"
 import type { OnlineGame } from "./src/session/rollback"
 import { createKeyboard } from "./src/session/keyboard"
 import { createLoop } from "./src/session/loop"
+import { createPadMoves } from "./src/session/menuKeys"
 import { LEVEL_COMMANDS } from "./src/session/run"
 import { createRecord } from "./src/session/record"
 import { createReplay, type Replay } from "./src/session/replay"
@@ -18,8 +20,9 @@ import { countScore, NO_SCORE, starsOf } from "./src/session/score"
 import { createMusic } from "./src/sound/music"
 import { createSpeaker } from "./src/sound/speaker"
 import { createSounds } from "./src/sound/sounds"
+import { NO_BUTTONS } from "./src/sim/buttons"
+import { LEVELS, WORLD } from "./src/sim/levels"
 import type { Who } from "./src/sim/world"
-import { LEVELS } from "./src/sim/levels"
 
 /** For how long a loss is seen as it happened, before its replay. */
 const SECONDS_TO_REPLAY = 1.8
@@ -55,12 +58,21 @@ const onEvent = (event: GameEvent) => {
   sounds.react(event)
   if (event.kind === "win" || event.kind === "lose") finish()
 }
-const setPaused = (paused: boolean) => {
-  isPaused = paused
-  if (paused) loop.stop()
+/** The menu holds the game up too, but not online. */
+const isHeld = () => isPaused || (menu.isOpen() && !onlineGame)
+const holdOrGoOn = () => {
+  if (isHeld()) loop.stop()
   else loop.start()
 }
+const setPaused = (paused: boolean) => {
+  isPaused = paused
+  holdOrGoOn()
+}
+let shownLevel = 0
 const onRestart = () => {
+  // The other one may have chosen it.
+  if (game.level() !== shownLevel) menu.close()
+  shownLevel = game.level()
   views.forEach((each, i) => each.show(i === game.level()))
   if (game.elapsed() === 0) score = NO_SCORE
   view().reset(game.current())
@@ -79,15 +91,25 @@ const startOver = () => {
 /** The other player can't be made to wait. */
 const togglePause = () => !onlineGame && !result && setPaused(!isPaused)
 /** Start on a gamepad does what is wanted at the time. */
-const onStart = () => (result ? restart() : togglePause())
+const onStart = () => {
+  if (menu.isOpen()) return
+  if (result) restart()
+  else togglePause()
+}
+const openMenu = () => {
+  if (menu.isOpen()) return
+  sounds.menu("press")
+  menu.open()
+}
 
 const keyboard = createKeyboard({
   onRestart: restart,
   onStartOver: startOver,
   onMute: speaker.toggleMute,
   onPause: togglePause,
+  onMenu: openMenu,
 })
-const controls = createControls(keyboard, onStart)
+const controls = createControls(keyboard, onStart, openMenu)
 const localGame = createGame(LEVELS, controls.read, onEvent, onRestart)
 let game: Game = localGame
 let onlineGame: OnlineGame | null = null
@@ -113,7 +135,8 @@ const online = createOnline({
   transport: peerTransport,
   build: __BUILD__,
   guest,
-  readButtons: controls.readAll,
+  // The view goes on while one of them looks at the menu.
+  readButtons: () => (menu.isOpen() ? NO_BUTTONS : controls.readAll()),
   onEvent,
   onRestart,
   onGame(next) {
@@ -122,28 +145,32 @@ const online = createOnline({
     switchTo(next, next)
   },
   onStatus(status) {
-    panel.show(status)
     const { kind } = status
     const isOver = kind !== "playing" && kind !== "lost"
     if (isOver && onlineGame) {
       switchTo(localGame, null)
       localGame.command("startOver")
     }
+    menu.show(status)
+    holdOrGoOn()
+    corner.show(status)
   },
 })
 const host = (code: string, who: Who) => {
   sessionStorage.setItem(ROOM, `${code} ${who}`)
   online.host(code, who)
 }
-const panel = createOnlinePanel({
-  levels: LEVELS.length,
+const corner = createCorner(openMenu)
+const menu = createMenu({
+  levels: WORLD.map(({ name }) => name),
+  records,
+  isStarted: () => game.elapsed() > 0 || game.level() > 0,
   onHost: (who) => host(createRoomCode(), who),
   onJoin(code) {
     history.replaceState(null, "", linkToRoom(location.href, code))
     online.join(code)
   },
   onLevel(chosen) {
-    if (isPaused) setPaused(false)
     game.command(LEVEL_COMMANDS[chosen])
   },
   onLeave() {
@@ -151,11 +178,22 @@ const panel = createOnlinePanel({
     history.replaceState(null, "", location.pathname)
     online.leave()
   },
+  onToggle(isOpen) {
+    // Whoever comes back from the menu wants to play.
+    if (!isOpen) isPaused = false
+    controls.ignoreHeld()
+    holdOrGoOn()
+  },
+  onMove: sounds.menu,
 })
 const invited = roomInLink(location.href)
 const [ownCode, ownWho] = sessionStorage.getItem(ROOM)?.split(" ") ?? []
 if (invited) online.join(invited)
 else if (ownCode) host(ownCode, ownWho === "jeff" ? "jeff" : "jacob")
+else {
+  corner.show({ kind: "offline" })
+  menu.open()
+}
 
 /** Short waits come and go, and would only flicker. */
 const SECONDS_TO_TELL = 0.7
@@ -165,9 +203,9 @@ const tellHeldUp = (delta: number) => {
   const before = heldUp
   heldUp = onlineGame.isHeldUp() ? heldUp + delta : 0
   if (before < SECONDS_TO_TELL && heldUp >= SECONDS_TO_TELL) {
-    panel.setHeldUp(true)
+    corner.setHeldUp(true)
   }
-  if (before >= SECONDS_TO_TELL && heldUp === 0) panel.setHeldUp(false)
+  if (before >= SECONDS_TO_TELL && heldUp === 0) corner.setHeldUp(false)
 }
 
 /** Rises on the way to the finish, and as the void comes close. */
@@ -194,7 +232,7 @@ const warn = (delta: number) => {
     dangerOf(players.jeff, camera),
     dangerOf(players.jacob, camera),
   )
-  if (result || isPaused || game.isWaiting() || danger < 0.15) return
+  if (result || isHeld() || game.isWaiting() || danger < 0.15) return
   if (sinceWarning < 0.75 - danger * 0.4) return
   sinceWarning = 0
   sounds.warn()
@@ -212,8 +250,12 @@ const advanceReplay = (delta: number) => {
   replay.advance(delta)
 }
 
+const padMoves = createPadMoves()
 stage.onFrame((delta) => {
+  const wasInMenu = menu.isOpen()
   controls.poll()
+  const moves = padMoves(navigator.getGamepads(), delta)
+  if (wasInMenu) moves.forEach(menu.move)
   loop.advance()
   advanceReplay(delta)
   tellHeldUp(delta)
@@ -225,13 +267,13 @@ stage.onFrame((delta) => {
     previous: shown.previous(),
     current: shown.current(),
     alpha: shown.alpha(),
-    isWaiting: game.isWaiting(),
-    isPaused,
+    isWaiting: game.isWaiting() && !menu.isOpen(),
+    isPaused: isPaused && !menu.isOpen(),
     isReplay: replay !== null,
     result,
   })
 })
 view().reset(game.current())
 views.forEach((each, i) => each.show(i === game.level()))
-loop.start()
+holdOrGoOn()
 document.documentElement.dataset.started = "true"

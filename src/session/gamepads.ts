@@ -15,6 +15,8 @@ const BUTTONS = {
   grab: [4, 5, 7],
 } as const
 export const START_BUTTON = 9
+/** Select, or whatever is left of the middle. */
+export const MENU_BUTTON = 8
 
 const readGamepad = (gamepad: Gamepad | null | undefined): Buttons => {
   if (!gamepad) return NO_BUTTONS
