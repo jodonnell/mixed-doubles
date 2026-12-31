@@ -1,5 +1,8 @@
 import { Container } from "pixi.js"
-import { LEVEL_1, LEVEL_2, LEVEL_3 } from "@/src/sim/levels"
+import { WORLD } from "@/src/sim/levels"
+import { HIGH_ROAD } from "@/src/sim/levels/highRoad"
+import { MIND_THE_GAP } from "@/src/sim/levels/mindTheGap"
+import { PANIC_MORPH } from "@/src/sim/levels/panicMorph"
 import type { Level } from "@/src/sim/level"
 import { PIXEL, TILE } from "@/src/sim/units"
 import { createLogo } from "./logo"
@@ -18,7 +21,7 @@ type Sign = Readonly<{
 }>
 
 /** Help at the first of each idea. After that, players are on their own. */
-const FIRST: readonly Sign[] = [
+const GAP_SIGNS: readonly Sign[] = [
   {
     section: "bridge",
     column: 3.5,
@@ -84,7 +87,7 @@ const FIRST: readonly Sign[] = [
   },
 ]
 
-const SECOND: readonly Sign[] = [
+const ROAD_SIGNS: readonly Sign[] = [
   {
     section: "ladder",
     column: 5.5,
@@ -129,7 +132,7 @@ const SECOND: readonly Sign[] = [
   },
 ]
 
-const THIRD: readonly Sign[] = [
+const PANIC_SIGNS: readonly Sign[] = [
   {
     section: "barrier",
     column: 5,
@@ -153,11 +156,11 @@ const THIRD: readonly Sign[] = [
   },
 ]
 
-const LEVELS = [
-  { ...LEVEL_1, signs: FIRST },
-  { ...LEVEL_2, signs: SECOND },
-  { ...LEVEL_3, signs: THIRD },
-]
+const SIGNS = new Map<Level, readonly Sign[]>([
+  [MIND_THE_GAP.level, GAP_SIGNS],
+  [HIGH_ROAD.level, ROAD_SIGNS],
+  [PANIC_MORPH.level, PANIC_SIGNS],
+])
 
 export type Signs = Readonly<{
   container: Container
@@ -166,7 +169,7 @@ export type Signs = Readonly<{
 
 /** The name, the keys and the signs. They are in the level. */
 export const createSigns = (level: Level): Signs => {
-  const known = LEVELS.find((each) => each.level === level)
+  const known = WORLD.find((each) => each.level === level)
   const starts: Record<string, number> = known?.starts ?? {}
   const container = new Container()
   const add = (sign: Container, x: number, y: number) => {
@@ -176,7 +179,7 @@ export const createSigns = (level: Level): Signs => {
 
   const logo = createLogo()
   add(logo.container, 480, 58)
-  const title = `Level ${LEVELS.findIndex((each) => each === known) + 1}: ${known?.name}`
+  const title = `Level ${WORLD.findIndex((each) => each === known) + 1}: ${known?.name}`
   add(board([line(title, 19)], COLORS.white), 800, 318)
   const jeff = [
     line("Jeff [A] [D] run [W] jump"),
@@ -191,7 +194,7 @@ export const createSigns = (level: Level): Signs => {
   add(board(jeff, COLORS.jeff), 290, 236)
   add(board(jacob, COLORS.jacob), 670, 236)
 
-  for (const { section, column, row, color, lines } of known?.signs ?? []) {
+  for (const { section, column, row, color, lines } of SIGNS.get(level) ?? []) {
     const sign = board(
       lines.map((each) => line(each)),
       color,

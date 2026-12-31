@@ -5,7 +5,7 @@ import type { Input } from "@/src/session/input"
 import { createRollback, MAX_GUESSED } from "@/src/session/rollback"
 import { startRun } from "@/src/session/run"
 import { NO_BUTTONS, type Buttons } from "@/src/sim/buttons"
-import { LEVEL_1, LEVELS } from "@/src/sim/levels"
+import { LEVELS } from "@/src/sim/levels"
 import { randomBelow, seedRandom } from "@/src/sim/random"
 import type { Who, World } from "@/src/sim/world"
 import { playAsPair } from "../sim/pair"
@@ -82,7 +82,7 @@ const mash = (who: Who, step: number): Buttons => {
 
 /** What two do who know the level: the buttons of each step. */
 const solve = () => {
-  const game = play(LEVEL_1.level)
+  const game = play(LEVELS[0])
   const taped: { jeff: Buttons; jacob: Buttons }[] = []
   const step = game.step
   game.step = (held) => {
