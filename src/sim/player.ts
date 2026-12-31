@@ -1,5 +1,6 @@
 import type { Box } from "./box"
 import type { Buttons } from "./buttons"
+import type { Form } from "./forms"
 import { isSolid, type Level, type Place } from "./level"
 import { PIXEL, TILE } from "./units"
 
@@ -29,7 +30,14 @@ export type Player = Readonly<{
   /** The way they last ran: 1 is to the right. */
   facing: 1 | -1
   isGrounded: boolean
-  isTransformed: boolean
+  /** What they have turned into. */
+  form: Form | null
+  /** Thrown up by a spring, which letting go of jump doesn't cut short. */
+  isLaunched: boolean
+  /** On Jeff's ladder. */
+  isClimbing: boolean
+  /** Below Jacob's glider. */
+  isHanging: boolean
   /** On the way to the other player, who grabbed them. */
   isPulled: boolean
   /** How many more steps a jump can start without ground. */
@@ -46,7 +54,10 @@ export const createPlayer = (start: Place, held: Buttons): Player => ({
   speedY: 0,
   facing: 1,
   isGrounded: true,
-  isTransformed: false,
+  form: null,
+  isLaunched: false,
+  isClimbing: false,
+  isHanging: false,
   isPulled: false,
   lateJump: LATE_JUMP_STEPS,
   earlyJump: 0,
@@ -103,7 +114,7 @@ export const isSupported = (
 }
 
 /** Moves up or down, up to the first ceiling, floor or ledge. */
-const moveY = (
+export const moveY = (
   level: Level,
   player: Player,
   speedY: number,
@@ -144,15 +155,21 @@ const facingFor = (by: number, before: 1 | -1): 1 | -1 =>
   by === 0 ? before : by > 0 ? 1 : -1
 
 /** How a player gets about in a form. */
-type Gait = Readonly<{ speed: number; canJump: boolean }>
+export type Gait = Readonly<{
+  speed: number
+  canJump: boolean
+  /** How much faster they get in a step. */
+  speedUp?: number
+  fallSpeed?: number
+}>
 
 const RUNNING: Gait = { speed: 4 * PIXEL, canJump: true }
 
 /** The next speed on the way to the wanted one. Turning around goes at once through zero. */
-const nextSpeed = (speed: number, wanted: number): number => {
+const nextSpeed = (speed: number, wanted: number, speedUp: number): number => {
   const from = speed * wanted < 0 ? 0 : speed
   const isFaster = Math.abs(wanted) > Math.abs(from)
-  const change = isFaster ? SPEED_UP : SLOW_DOWN
+  const change = isFaster ? speedUp : SLOW_DOWN
   return from < wanted
     ? Math.min(wanted, from + change)
     : Math.max(wanted, from - change)
@@ -162,9 +179,10 @@ const nextSpeedY = (
   player: Player,
   isJumping: boolean,
   isHeld: boolean,
+  fallSpeed: number,
 ): number => {
   if (isJumping) return -JUMP_SPEED
-  const speedY = Math.min(FALL_SPEED, player.speedY + GRAVITY)
+  const speedY = Math.min(fallSpeed, player.speedY + GRAVITY)
   return isHeld ? speedY : Math.max(-SHORT_JUMP_SPEED, speedY)
 }
 
@@ -180,7 +198,12 @@ export const movePlayer = (
   player: Player,
   buttons: Buttons,
   ledge: Ledge | null,
-  { speed, canJump }: Gait = RUNNING,
+  {
+    speed,
+    canJump,
+    speedUp = SPEED_UP,
+    fallSpeed = FALL_SPEED,
+  }: Gait = RUNNING,
 ): Player => {
   const lateJump = player.isGrounded
     ? LATE_JUMP_STEPS
@@ -191,7 +214,7 @@ export const movePlayer = (
       : Math.max(0, player.earlyJump - 1)
   const isJumping = canJump && lateJump > 0 && earlyJump > 0
   const wanted = (Number(buttons.right) - Number(buttons.left)) * speed
-  const speedX = nextSpeed(player.speedX, wanted)
+  const speedX = nextSpeed(player.speedX, wanted, speedUp)
   const x = moveX(level, player, speedX)
   return moveY(
     level,
@@ -201,12 +224,14 @@ export const movePlayer = (
       // Whoever runs into a wall has stopped.
       speedX: x === player.x + speedX ? speedX : 0,
       facing: facingFor(wanted, player.facing),
-      isTransformed: false,
+      form: null,
+      isLaunched: player.isLaunched && player.speedY < 0,
+      isClimbing: false,
       lateJump: isJumping ? 0 : lateJump,
       earlyJump: isJumping ? 0 : earlyJump,
       held: buttons,
     },
-    nextSpeedY(player, isJumping, buttons.jump),
+    nextSpeedY(player, isJumping, buttons.jump || player.isLaunched, fallSpeed),
     ledge,
   )
 }

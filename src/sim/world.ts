@@ -1,13 +1,16 @@
-import { groundOf, stepBlocks, type Blocks } from "./blocks"
-import { bridgeOf, moveJeff } from "./bridge"
+import { groundOf, smashBlocks, stepBlocks, type Blocks } from "./blocks"
+import { smashingOf } from "./ball"
+import { moveHanging } from "./glider"
+import { moveJacob, topOf } from "./jacob"
+import { moveJeff } from "./jeff"
 import { overlaps } from "./box"
 import { NO_BUTTONS, type Buttons } from "./buttons"
 import { scrollSpeedAt, type Level, type Place } from "./level"
 import { bodyOf, BODY_WIDTH, carry, createPlayer, type Player } from "./player"
-import { movePulled, startPulled, startsPull } from "./pull"
-import { moveJacob, shieldOf, stepOf } from "./shield"
+import { movePulled, startPulled, startsHanging, startsPull } from "./pull"
+import { shieldOf } from "./shield"
 import { boxOfShot, moveShots, type Shot } from "./shots"
-import { TILE } from "./units"
+import { PIXEL, TILE } from "./units"
 
 /** How much of the level is in view. */
 export const VIEW_WIDTH = 20 * TILE
@@ -28,7 +31,11 @@ export type Who = keyof Both<unknown>
 /** How the game ended. A mistake of one player is the end for both. */
 export type Outcome =
   | Readonly<{ isWon: true }>
-  | Readonly<{ isWon: false; who: Who; how: "edge" | "fall" | "shot" }>
+  | Readonly<{
+      isWon: false
+      who: Who
+      how: "edge" | "fall" | "shot" | "spikes"
+    }>
 
 /** Everything that changes as the game goes on. It is never changed in place. */
 export type World = Readonly<{
@@ -64,7 +71,7 @@ export const createWorld = (
       jacob: start(level.jacobStart, TILE / 2),
     },
     shots: [],
-    blocks: { crumbs: [], openGates: "" },
+    blocks: { crumbs: [], openGates: "", smashed: [] },
     checkpoint,
     outcome: null,
   }
@@ -92,9 +99,25 @@ const keepInView = (player: Player, camera: number): Player => ({
   x: Math.min(player.x, camera + VIEW_WIDTH - BODY_WIDTH / 2),
 })
 
-/** A bridge lies under the shots, and nothing hits a player who is being pulled. */
-const isHit = (who: Who, player: Player, shots: readonly Shot[]): boolean => {
-  if (player.isPulled || (who === "jeff" && player.isTransformed)) return false
+/** Nothing hits a player on the other one's arm. */
+const isOutOfReach = ({ isPulled, isHanging }: Player) => isPulled || isHanging
+
+const SPIKES_HEIGHT = 20 * PIXEL
+
+const isOnSpikes = (level: Level, player: Player): boolean =>
+  !isOutOfReach(player) &&
+  level.spikes.some(({ x, y }) =>
+    overlaps(bodyOf(player), {
+      left: x - TILE / 2,
+      right: x + TILE / 2,
+      top: y - SPIKES_HEIGHT,
+      bottom: y,
+    }),
+  )
+
+/** A bridge lies under the shots. */
+const isHit = (player: Player, shots: readonly Shot[]): boolean => {
+  if (isOutOfReach(player) || player.form === "bridge") return false
   const body = bodyOf(player)
   return shots.some((shot) => overlaps(boxOfShot(shot), body))
 }
@@ -107,8 +130,11 @@ const findOutcome = (
     const { x, y } = players[who]
     if (x - BODY_WIDTH / 2 <= camera) return { isWon: false, who, how: "edge" }
     if (y > level.rows.length * TILE) return { isWon: false, who, how: "fall" }
-    if (isHit(who, players[who], shots)) {
+    if (isHit(players[who], shots)) {
       return { isWon: false, who, how: "shot" }
+    }
+    if (isOnSpikes(level, players[who])) {
+      return { isWon: false, who, how: "spikes" }
     }
   }
   const { finish } = level
@@ -122,8 +148,11 @@ const startPulls = (
   { jeff, jacob }: Both<Player>,
   buttons: Both<Buttons>,
 ): Both<Player> => {
+  if (startsHanging(jeff, jacob, buttons)) {
+    return { jeff: startPulled(jeff), jacob }
+  }
   // A bridge has no hands. Jacob has one free behind his shield.
-  if (!jeff.isTransformed && startsPull(jeff, jacob, buttons.jeff)) {
+  if (jeff.form === null && startsPull(jeff, jacob, buttons.jeff)) {
     return { jeff, jacob: startPulled(jacob) }
   }
   if (startsPull(jacob, jeff, buttons.jacob)) {
@@ -139,19 +168,28 @@ export const stepWorld = (
 ): World => {
   if (world.outcome) return world
   const camera = moveCamera(level, world)
-  const ground = groundOf(level, world.blocks)
+  const smashing = smashingOf(world.players.jacob)
+  const blocks = smashing
+    ? smashBlocks(level, world.blocks, smashing)
+    : world.blocks
+  const ground = groundOf(level, blocks)
   const before = startPulls(world.players, buttons)
-  const jacobsStep = stepOf(before.jacob)
+  const jacobsStep = topOf(before.jacob)
   const isCarried = before.jeff.isGrounded && before.jeff.y === jacobsStep?.y
   const jeffCarried = isCarried
     ? carry(ground, before.jeff, before.jacob.speedX)
     : before.jeff
-  const jeff = before.jeff.isPulled
+  const jeffMoved = before.jeff.isPulled
     ? movePulled(before.jeff, before.jacob, buttons.jeff)
-    : moveJeff(ground, jeffCarried, buttons.jeff, jacobsStep)
+    : before.jeff.isHanging
+      ? before.jeff
+      : moveJeff(ground, jeffCarried, buttons.jeff, jacobsStep)
   const jacob = before.jacob.isPulled
     ? movePulled(before.jacob, before.jeff, buttons.jacob)
-    : moveJacob(ground, before.jacob, buttons.jacob, bridgeOf(jeff))
+    : moveJacob(ground, before.jacob, buttons.jacob, jeffMoved)
+  const jeff = before.jeff.isHanging
+    ? moveHanging(before.jeff, jacob, buttons.jeff)
+    : jeffMoved
   const step = world.step + 1
   const shield = shieldOf(jacob)
   const shots = moveShots(ground, world.shots, step, {
@@ -163,7 +201,7 @@ export const stepWorld = (
     step,
     camera,
     shots,
-    blocks: stepBlocks(level, world.blocks, [jeff, jacob]),
+    blocks: stepBlocks(level, blocks, [jeff, jacob]),
     players: {
       jeff: keepInView(jeff, camera),
       jacob: keepInView(jacob, camera),

@@ -1,5 +1,5 @@
 import { groundOf } from "@/src/sim/blocks"
-import { FIRST_LEVEL_SECTIONS } from "@/src/sim/firstLevel"
+import { LEVEL_1, LEVEL_2, LEVEL_3 } from "@/src/sim/levels"
 import { isSolid } from "@/src/sim/level"
 import { TILE } from "@/src/sim/units"
 import type { World } from "@/src/sim/world"
@@ -7,9 +7,8 @@ import type { Held, play } from "./play"
 
 type Game = ReturnType<typeof play>
 type Who = "jeff" | "jacob"
-type Section = keyof typeof FIRST_LEVEL_SECTIONS
 
-const SHIELD = { transform: true }
+const SHIELD = { x: true }
 
 /** Two players who know what to do. Places are columns of the level. */
 const createPair = (game: Game) => {
@@ -123,9 +122,80 @@ const createPair = (game: Game) => {
     /** Jeff is the bridge over a pit of five tiles that starts at a column. */
     bridge(pit: number, isShotAt = false) {
       pair.both(pit - 0.6)
-      if (isShotAt) pair.shield(pit + 5.6, { transform: true })
-      else pair.run({ jacob: pit + 5.6 }, { jeff: { transform: true } })
+      if (isShotAt) pair.shield(pit + 5.6, { y: true })
+      else pair.run({ jacob: pit + 5.6 }, { jeff: { y: true } })
       pair.pull("jacob", isShotAt ? { jacob: SHIELD } : {})
+    },
+    /** Jacob goes up Jeff's ladder, to the top of a wall that starts at a column. */
+    ladder(wall: number, row: number, isShotAt = false) {
+      pair.run({ jeff: wall - 0.6, jacob: wall - 2 })
+      const jeff = { x: true }
+      until(
+        (world) =>
+          isStanding("jacob", world) && world.players.jacob.y <= row * TILE,
+        () => {
+          const { x, y } = game.world.players.jacob
+          const isShot = game.world.shots.some(
+            (shot) =>
+              shot.x > x && shot.x - x < 2 * TILE && y < (row + 2) * TILE,
+          )
+          return {
+            jeff,
+            jacob:
+              isShot && isShotAt
+                ? { x: true, jump: true }
+                : { right: true, jump: true },
+          }
+        },
+      )
+      if (isShotAt) return
+      pair.run({ jacob: wall + 0.6 }, { jeff })
+      pair.pull("jacob")
+    },
+    /** Jeff throws Jacob up a wall. */
+    spring(wall: number) {
+      pair.run({ jeff: wall - 1.5, jacob: wall - 4 })
+      until(
+        (world) =>
+          columnOf("jacob") >= wall + 0.6 && isStanding("jacob", world),
+        () => ({
+          jeff: { b: true },
+          jacob: { right: columnOf("jacob") < wall + 0.8 },
+        }),
+      )
+      pair.pull("jacob")
+    },
+    /** And over a chasm, with Jeff below the glider. */
+    glide(edge: number, to: number) {
+      pair.run({ jeff: edge - 0.6, jacob: edge - 3 })
+      until(
+        ({ players }) => players.jacob.isLaunched,
+        () => ({ jeff: { b: true }, jacob: { right: true } }),
+      )
+      const jacob = { right: true, y: true }
+      for (let i = 0; i < 8; i += 1) step({ jacob })
+      step({ jeff: { grab: true }, jacob })
+      until(
+        (world) => columnOf("jacob") > to && isStanding("jacob", world),
+        () => ({ jacob: { ...jacob, right: columnOf("jacob") < to + 0.5 } }),
+      )
+      until(
+        (world) => isStanding("jeff", world),
+        () => ({}),
+      )
+    },
+    back(to: number, jeff: Held["jeff"]) {
+      until(
+        (world) => columnOf("jacob") <= to && isStanding("jacob", world),
+        () => ({ jeff, jacob: { left: true } }),
+      )
+    },
+    /** Jacob rolls until he is through a barrier. */
+    smash(barrier: number, jeff: Held["jeff"] = {}) {
+      until(
+        () => columnOf("jacob") > barrier + 1.6,
+        () => ({ jeff, jacob: { right: true, b: true } }),
+      )
     },
   }
   return pair
@@ -134,7 +204,9 @@ const createPair = (game: Game) => {
 type Pair = ReturnType<typeof createPair>
 
 /** How each section is passed. `at` is where it starts. */
-const SOLUTIONS: Record<Section, (pair: Pair, at: number) => void> = {
+type Solution = (pair: Pair, at: number) => void
+
+const FIRST: Record<keyof typeof LEVEL_1.starts, Solution> = {
   start: (pair, at) => pair.both(at + 16),
   hills: (pair, at) => pair.both(at + 21),
   bridge: (pair, at) => pair.bridge(at + 5),
@@ -178,13 +250,82 @@ const SOLUTIONS: Record<Section, (pair: Pair, at: number) => void> = {
   end: (pair, at) => pair.both(at + 6),
 }
 
-/** Plays the first level, from the start of a section or all of it. */
-export const playAsPair = (game: Game, from: Section = "start") => {
+const SECOND: Record<keyof typeof LEVEL_2.starts, Solution> = {
+  start: FIRST.start,
+  ladder(pair, at) {
+    pair.ladder(at + 10, 4)
+    pair.both(at + 16)
+  },
+  spring(pair, at) {
+    pair.spring(at + 14)
+    pair.both(at + 20)
+  },
+  stairs: (pair, at) => pair.both(at + 10),
+  chasm(pair, at) {
+    pair.glide(at + 8, at + 18.5)
+    pair.both(at + 24)
+  },
+  tower(pair, at) {
+    pair.ladder(at + 10, 4, true)
+    pair.shield(at + 13, { x: true })
+    pair.pull("jacob", { jacob: SHIELD })
+    pair.shield(at + 16.2)
+    pair.pull("jacob", { jacob: SHIELD })
+    pair.both(at + 27)
+  },
+  spikes(pair, at) {
+    pair.bridge(at + 8)
+    pair.spring(at + 19)
+    pair.both(at + 26)
+    pair.glide(at + 29, at + 39.5)
+  },
+  end: FIRST.end,
+}
+
+const THIRD: Record<keyof typeof LEVEL_3.starts, Solution> = {
+  start: FIRST.start,
+  barrier(pair, at) {
+    pair.smash(at + 15)
+    pair.both(at + 18)
+  },
+  runUp(pair, at) {
+    pair.run({ jeff: at + 7.4, jacob: at + 2 })
+    pair.smash(at + 13, { y: true })
+    pair.back(at + 14.2, { y: true })
+    pair.pull("jacob")
+    pair.both(at + 21)
+  },
+  ladder: SECOND.ladder,
+  chasm: SECOND.chasm,
+  tunnel: FIRST.tunnel,
+  spring(pair, at) {
+    pair.spring(at + 12)
+    pair.smash(at + 25)
+    pair.both(at + 32)
+  },
+  sprint(pair, at) {
+    pair.both(at + 26)
+  },
+  end: FIRST.end,
+}
+
+const LEVELS = [
+  { ...LEVEL_1, solutions: FIRST },
+  { ...LEVEL_2, solutions: SECOND },
+  { ...LEVEL_3, solutions: THIRD },
+]
+
+/** Plays a level, from the start of a section or all of it. */
+export const playAsPair = (game: Game, from = "start") => {
+  const known = LEVELS.find(({ level }) => level === game.level)
+  if (!known) throw new Error("They don't know this level")
   const pair = createPair(game)
-  const names = Object.keys(FIRST_LEVEL_SECTIONS) as Section[]
+  const starts: Record<string, number> = known.starts
+  const solutions: Record<string, Solution> = known.solutions
+  const names = Object.keys(starts)
   for (const name of names.slice(names.indexOf(from))) {
     try {
-      SOLUTIONS[name](pair, FIRST_LEVEL_SECTIONS[name])
+      solutions[name](pair, starts[name])
     } catch (error) {
       throw new Error(`In "${name}": ${String(error)}`, { cause: error })
     }

@@ -3,8 +3,10 @@ export type Buttons = Readonly<{
   left: boolean
   right: boolean
   jump: boolean
-  /** While it is held, the player keeps their other form. */
-  transform: boolean
+  /** While one of these is held, the player keeps the form that it is for. */
+  x: boolean
+  y: boolean
+  b: boolean
   /** Pulls the other player over. */
   grab: boolean
 }>
@@ -13,6 +15,8 @@ export const NO_BUTTONS: Buttons = {
   left: false,
   right: false,
   jump: false,
-  transform: false,
+  x: false,
+  y: false,
+  b: false,
   grab: false,
 }

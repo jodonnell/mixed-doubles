@@ -19,7 +19,7 @@ describe("standing on Jacob's shield", () => {
 
   it("lifts Jeff by its height", () => {
     const game = play(WALL)
-    const shield = { transform: true }
+    const shield = { x: true }
     const above = game.world.players.jacob.x
     game.until(({ players }) => players.jeff.x > above - TILE, {
       jeff: { right: true },
@@ -49,7 +49,7 @@ describe("standing on Jacob's shield", () => {
 
   it("gets both up a wall, as Jeff pulls Jacob after him", () => {
     const game = play(WALL)
-    const shield = { transform: true }
+    const shield = { x: true }
     game.until(({ players }) => players.jacob.x > 6.5 * TILE, {
       jacob: { right: true },
     })
@@ -88,7 +88,7 @@ describe("standing on Jacob's shield", () => {
       "A.G.........",
       "############",
     ])
-    const shield = { transform: true }
+    const shield = { x: true }
     game.until(
       ({ players }) => players.jeff.y < 4 * TILE - 1 && players.jeff.isGrounded,
       {
@@ -128,7 +128,7 @@ describe("a crumbling floor", () => {
 
     const bridge = play(["..........", "G..A......", "##xxxx####"])
     bridge.until(({ outcome }) => outcome !== null, {
-      jeff: { transform: true },
+      jeff: { y: true },
     })
     expect(bridge.world.outcome).toMatchObject({ who: "jeff", how: "fall" })
   })

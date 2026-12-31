@@ -16,7 +16,7 @@ const FAR_SIDE = 11 * TILE
 const crossed = () => {
   const game = play(PIT)
   game.until(({ players }) => players.jacob.x > FAR_SIDE + TILE / 2, {
-    jeff: { transform: true },
+    jeff: { y: true },
     jacob: { right: true },
   })
   return game
@@ -28,8 +28,8 @@ const isTogether = ({ players: { jeff, jacob } }: World) =>
 describe("grabbing the other player", () => {
   it("brings Jeff over the pit that he was the bridge for", () => {
     const game = crossed()
-    game.step({ jeff: { transform: true }, jacob: { grab: true } })
-    expect(game.world.players.jeff.isTransformed).toBe(false)
+    game.step({ jeff: { y: true }, jacob: { grab: true } })
+    expect(game.world.players.jeff.form).toBeNull()
     game.until(isTogether)
     expect(game.world.players.jeff.x).toBeGreaterThan(FAR_SIDE)
     expect(game.world.outcome).toBeNull()
@@ -66,22 +66,22 @@ describe("grabbing the other player", () => {
 
   it("needs ground to stand on", () => {
     const game = crossed()
-    game.step({ jeff: { transform: true }, jacob: { jump: true } })
-    game.step({ jeff: { transform: true }, jacob: { grab: true } })
+    game.step({ jeff: { y: true }, jacob: { jump: true } })
+    game.step({ jeff: { y: true }, jacob: { grab: true } })
     expect(game.world.players.jeff.isPulled).toBe(false)
   })
 
   it("can't be done as a bridge", () => {
     const game = play(PIT)
-    game.step({ jeff: { transform: true } })
-    game.step({ jeff: { transform: true, grab: true } })
+    game.step({ jeff: { y: true } })
+    game.step({ jeff: { y: true, grab: true } })
     expect(game.world.players.jacob.isPulled).toBe(false)
   })
 
   it("can be done from behind the shield", () => {
     const game = play(["............", "A.....G.....", "############"])
-    game.step({ jacob: { transform: true } })
-    game.step({ jacob: { transform: true, grab: true } })
+    game.step({ jacob: { x: true } })
+    game.step({ jacob: { x: true, grab: true } })
     expect(game.world.players.jeff.isPulled).toBe(true)
   })
 

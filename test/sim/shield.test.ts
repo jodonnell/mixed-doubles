@@ -16,9 +16,9 @@ const hasShots = ({ shots }: World) => shots.length > 0
 describe("a cannon", () => {
   it("fires again and again", () => {
     const game = play(TUNNEL)
-    game.until(hasShots, { jacob: { transform: true } })
+    game.until(hasShots, { jacob: { x: true } })
     const [first] = game.world.shots
-    game.until(({ shots }) => shots.length > 1, { jacob: { transform: true } })
+    game.until(({ shots }) => shots.length > 1, { jacob: { x: true } })
     expect(game.world.shots[0].x).toBeLessThan(first.x)
   })
 
@@ -75,7 +75,7 @@ describe("a cannon", () => {
 describe("Jacob's shield", () => {
   it("stops shots for both of them", () => {
     const game = play(TUNNEL)
-    game.hold(500, { jacob: { transform: true } })
+    game.hold(500, { jacob: { x: true } })
     expect(game.world.outcome).toBeNull()
   })
 
@@ -84,14 +84,14 @@ describe("Jacob's shield", () => {
     const running = play(["......", "A.G...", "######"])
     const start = game.world.players.jacob.x
     const runningStart = running.world.players.jacob.x
-    game.hold(10, { jacob: { transform: true, right: true } })
+    game.hold(10, { jacob: { x: true, right: true } })
     running.hold(10, { jacob: { right: true } })
     const walked = game.world.players.jacob.x - start
     expect(walked).toBeGreaterThan(0)
     expect(walked).toBeLessThan(running.world.players.jacob.x - runningStart)
 
     game.until(({ players }) => players.jacob.x > CANNON, {
-      jacob: { transform: true, right: true },
+      jacob: { x: true, right: true },
     })
     expect(game.world.outcome).toBeNull()
   })
@@ -105,15 +105,15 @@ describe("Jacob's shield", () => {
     ])
     game.step({ jacob: { left: true } })
     game.until(({ outcome }) => outcome !== null, {
-      jacob: { transform: true },
+      jacob: { x: true },
     })
     expect(game.world.outcome).toMatchObject({ who: "jacob", how: "shot" })
   })
 
   it("is too heavy to jump with", () => {
     const game = play(TUNNEL)
-    game.step({ jacob: { transform: true } })
-    game.step({ jacob: { transform: true, jump: true } })
+    game.step({ jacob: { x: true } })
+    game.step({ jacob: { x: true, jump: true } })
     expect(game.world.players.jacob.isGrounded).toBe(true)
   })
 })
@@ -128,7 +128,7 @@ describe("a shot", () => {
     ])
     game.until(
       ({ shots, players }) => shots.some(({ x }) => x < players.jeff.x - TILE),
-      { jeff: { transform: true } },
+      { jeff: { y: true } },
     )
     expect(game.world.outcome).toBeNull()
   })
@@ -140,7 +140,7 @@ describe("a shot", () => {
       ".A.....G.......C....",
       "####################",
     ])
-    const guard = { transform: true }
+    const guard = { x: true }
     game.until(hasShots, { jacob: guard })
     // The shot is between them, as Jacob lets it by.
     game.until(

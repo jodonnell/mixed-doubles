@@ -11,6 +11,20 @@ const PULL_SPEED = 14 * PIXEL
 const distance = (a: Player, b: Player): number =>
   Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2)
 
+const isFree = ({ isPulled, isHanging }: Player) => !isPulled && !isHanging
+
+/** Whether Jeff grabs hold of Jacob, who glides. Either of them can want it. */
+export const startsHanging = (
+  jeff: Player,
+  jacob: Player,
+  buttons: Readonly<{ jeff: Buttons; jacob: Buttons }>,
+): boolean =>
+  jacob.form === "glider" &&
+  isFree(jeff) &&
+  distance(jeff, jacob) <= REACH &&
+  ((buttons.jeff.grab && !jeff.held.grab) ||
+    (buttons.jacob.grab && !jacob.held.grab))
+
 /** Whether a player starts to pull the other one now. */
 export const startsPull = (
   player: Player,
@@ -20,8 +34,8 @@ export const startsPull = (
   buttons.grab &&
   !player.held.grab &&
   player.isGrounded &&
-  !player.isPulled &&
-  !other.isPulled &&
+  isFree(player) &&
+  isFree(other) &&
   distance(player, other) <= REACH
 
 export const startPulled = (player: Player): Player => ({
@@ -29,7 +43,9 @@ export const startPulled = (player: Player): Player => ({
   speedX: 0,
   speedY: 0,
   isGrounded: false,
-  isTransformed: false,
+  form: null,
+  isClimbing: false,
+  isLaunched: false,
   isPulled: true,
 })
 
@@ -46,6 +62,8 @@ export const movePulled = (
       x: to.x,
       y: to.y,
       isPulled: false,
+      // Whoever is up in the air has nothing to put them down on.
+      isHanging: to.form === "glider",
       // They can jump right away.
       lateJump: LATE_JUMP_STEPS,
       held: buttons,

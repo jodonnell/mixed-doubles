@@ -34,7 +34,7 @@ describe("Jeff's bridge", () => {
     const game = play(PIT)
     const before = game.world.players.jeff.x
     game.until(isAcross, {
-      jeff: { transform: true },
+      jeff: { y: true },
       jacob: { right: true },
     })
     expect(game.world.players.jacob.y).toBe(FLOOR)
@@ -43,9 +43,9 @@ describe("Jeff's bridge", () => {
 
   it("can't run or jump", () => {
     const game = play(PIT)
-    game.step({ jeff: { transform: true } })
+    game.step({ jeff: { y: true } })
     const before = game.world.players.jeff
-    game.hold(20, { jeff: { transform: true, left: true, jump: true } })
+    game.hold(20, { jeff: { y: true, left: true, jump: true } })
     const { x, y } = game.world.players.jeff
     expect({ x, y }).toEqual({ x: before.x, y: before.y })
   })
@@ -53,7 +53,7 @@ describe("Jeff's bridge", () => {
   it("drops Jacob when Jeff lets go", () => {
     const game = play(PIT)
     game.until(({ players }) => players.jacob.x > 7 * TILE, {
-      jeff: { transform: true },
+      jeff: { y: true },
       jacob: { right: true },
     })
     game.until(({ outcome }) => outcome !== null)
@@ -70,7 +70,7 @@ describe("Jeff's bridge", () => {
       jeff: { left: true },
     })
     game.until(({ players }) => players.jacob.x < 9 * TILE, {
-      jeff: { transform: true },
+      jeff: { y: true },
       jacob: { left: true },
     })
     expect(game.world.players.jacob.y).toBe(2 * TILE)
@@ -85,10 +85,10 @@ describe("Jeff's bridge", () => {
       "###.G.......",
       "############",
     ])
-    game.step({ jeff: { transform: true } })
-    game.step({ jeff: { transform: true }, jacob: { jump: true } })
+    game.step({ jeff: { y: true } })
+    game.step({ jeff: { y: true }, jacob: { jump: true } })
     game.until(({ players }) => players.jacob.isGrounded, {
-      jeff: { transform: true },
+      jeff: { y: true },
       jacob: { jump: true },
     })
     expect(game.world.players.jacob.y).toBe(4 * TILE)
@@ -97,7 +97,7 @@ describe("Jeff's bridge", () => {
   it("needs ground to stand on", () => {
     const game = play(PIT)
     game.step({ jeff: { jump: true } })
-    game.step({ jeff: { transform: true } })
-    expect(game.world.players.jeff.isTransformed).toBe(false)
+    game.step({ jeff: { y: true } })
+    expect(game.world.players.jeff.form).toBeNull()
   })
 })
