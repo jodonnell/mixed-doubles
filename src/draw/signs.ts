@@ -1,5 +1,6 @@
 import { Container } from "pixi.js"
 import { WORLD } from "@/src/sim/levels"
+import { HEADS_UP } from "@/src/sim/levels/headsUp"
 import { HIGH_ROAD } from "@/src/sim/levels/highRoad"
 import { MIND_THE_GAP } from "@/src/sim/levels/mindTheGap"
 import { PANIC_MORPH } from "@/src/sim/levels/panicMorph"
@@ -87,6 +88,51 @@ const GAP_SIGNS: readonly Sign[] = [
   },
 ]
 
+const HEADS_UP_SIGNS: readonly Sign[] = [
+  {
+    section: "overhangs",
+    column: 2.6,
+    row: 6,
+    color: COLORS.shot,
+    lines: ["Rocks shake", "before they fall"],
+  },
+  {
+    section: "cave",
+    column: 0.6,
+    row: 6.4,
+    color: COLORS.jacob,
+    lines: ["Jacob: [↓] is a roof too", "Jeff: stay under it"],
+  },
+  {
+    section: "bridge",
+    column: 1.2,
+    row: 6.4,
+    color: COLORS.jeff,
+    lines: ["Rocks can't hurt", "a bridge [S]"],
+  },
+  {
+    section: "cliff",
+    column: 4.4,
+    row: 5.6,
+    color: COLORS.white,
+    lines: ["Hop, pull, repeat"],
+  },
+  {
+    section: "split",
+    column: 4,
+    row: 5,
+    color: COLORS.white,
+    lines: ["Jeff goes up", "Jacob goes under"],
+  },
+  {
+    section: "gauntlet",
+    column: 0.4,
+    row: 6,
+    color: COLORS.shot,
+    lines: ["From above", "AND in front"],
+  },
+]
+
 const ROAD_SIGNS: readonly Sign[] = [
   {
     section: "ladder",
@@ -158,6 +204,7 @@ const PANIC_SIGNS: readonly Sign[] = [
 
 const SIGNS = new Map<Level, readonly Sign[]>([
   [MIND_THE_GAP.level, GAP_SIGNS],
+  [HEADS_UP.level, HEADS_UP_SIGNS],
   [HIGH_ROAD.level, ROAD_SIGNS],
   [PANIC_MORPH.level, PANIC_SIGNS],
 ])

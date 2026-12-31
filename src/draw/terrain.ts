@@ -122,6 +122,13 @@ export const drawTerrain = (level: Level): Graphics => {
 
 const LANTERN_EVERY = 5
 
+/** The open rows from the ceiling down to the first floor. */
+const openBelowCeiling = (level: Level, column: number): number[] => {
+  const rows = level.rows.map((_, row) => row)
+  const ceiling = rows.filter((row) => !isSolid(level, column, row))
+  return ceiling.filter((row, i) => row === ceiling[0] + i)
+}
+
 /** The inside of tunnels: a wall at the back, and lanterns from the ceiling. */
 export const drawTunnels = (level: Level): Graphics => {
   const graphics = new Graphics()
@@ -131,15 +138,17 @@ export const drawTunnels = (level: Level): Graphics => {
       .fill({ color: COLORS.void, alpha: 0.62 })
   const tunnels = Array.from({ length: level.columns }, (_, column) => ({
     column,
-    rows: level.rows.flatMap((_row, row) =>
-      isSolid(level, column, row) ? [] : [row],
-    ),
+    rows: openBelowCeiling(level, column),
   })).filter(({ column }) => isSolid(level, column, 0))
   for (const { column, rows } of tunnels) {
     rows.forEach((row) => wall(column, row))
   }
   for (const { column, rows } of tunnels) {
-    if (column % LANTERN_EVERY !== 2) continue
+    const isTaken = level.rocks.some(({ x }) => Math.floor(x / TILE) === column)
+    const isWide = [column - 1, column + 1].every((each) =>
+      isSolid(level, each, 0),
+    )
+    if (column % LANTERN_EVERY !== 2 || isTaken || !isWide) continue
     const x = (column + 0.5) * SIDE
     const y = rows[0] * SIDE
     for (const [radius, alpha] of [

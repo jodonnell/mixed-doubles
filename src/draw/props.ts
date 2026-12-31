@@ -257,6 +257,8 @@ type InView = Readonly<{ left: number; right: number }>
 /** The rocks that hang, up to their fall, and where they will come down. */
 export const drawHangingRocks = (
   graphics: Graphics,
+  /** Lies over the ground. */
+  marks: Graphics,
   level: Level,
   ground: Level,
   step: number,
@@ -285,7 +287,7 @@ export const drawHangingRocks = (
         .fill({ color: COLORS.dirtLight, alpha: 1 - fallen })
     }
     const below = floorBelow(ground, spot)
-    if (below !== null) drawTarget(graphics, x, below, 22, shaking, time)
+    if (below !== null) drawTarget(marks, x, below, 22, shaking, time)
   }
 }
 

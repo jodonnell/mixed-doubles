@@ -1,3 +1,4 @@
+import { HEADS_UP } from "@/src/sim/levels/headsUp"
 import { HIGH_ROAD } from "@/src/sim/levels/highRoad"
 import { MIND_THE_GAP } from "@/src/sim/levels/mindTheGap"
 import { PANIC_MORPH } from "@/src/sim/levels/panicMorph"
@@ -50,6 +51,47 @@ const GAP: Record<keyof typeof MIND_THE_GAP.starts, Solution> = {
     pair.both(at + 52)
   },
   end: (pair, at) => pair.both(at + 6),
+}
+
+const UP: Record<keyof typeof HEADS_UP.starts, Solution> = {
+  start: GAP.start,
+  overhangs: (pair, at) => pair.both(at + 20),
+  cave(pair, at) {
+    pair.both(at + 3)
+    pair.huddle(at + 23)
+  },
+  bridge(pair, at) {
+    pair.both(at + 6.4)
+    pair.shield(at + 13.6, { y: true })
+    pair.pull("jacob", { jacob: SHIELD })
+  },
+  cliff(pair, at) {
+    pair.climb(at + 8)
+    pair.climb(at + 19)
+  },
+  slide: (pair, at) => pair.both(at + 21),
+  split(pair, at) {
+    pair.lift(at + 8)
+    pair.shield(at + 21.4)
+    pair.run({ jeff: at + 25.4 })
+    pair.run({ jacob: at + 27 })
+    pair.both(at + 30)
+  },
+  gauntlet(pair, at) {
+    pair.both(at + 3)
+    pair.huddle(at + 23.8)
+    pair.shield(at + 26.4)
+    pair.pull("jacob", { jacob: SHIELD })
+  },
+  summit(pair, at) {
+    pair.both(at + 6.4)
+    pair.shield(at + 12.6, { y: true })
+    pair.pull("jacob", { jacob: SHIELD })
+    pair.huddle(at + 17)
+    pair.climb(at + 20)
+    pair.both(at + 45)
+  },
+  end: GAP.end,
 }
 
 const ROAD: Record<keyof typeof HIGH_ROAD.starts, Solution> = {
@@ -113,6 +155,7 @@ const PANIC: Record<keyof typeof PANIC_MORPH.starts, Solution> = {
 
 const LEVELS = [
   { ...MIND_THE_GAP, solutions: GAP },
+  { ...HEADS_UP, solutions: UP },
   { ...HIGH_ROAD, solutions: ROAD },
   { ...PANIC_MORPH, solutions: PANIC },
 ]

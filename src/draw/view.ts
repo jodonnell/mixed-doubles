@@ -214,7 +214,6 @@ export const createView = ({ app }: Stage, level: Level): View => {
       const ground = groundOf(level, current.blocks)
       props.clear()
       drawVines(props, level, inView, time)
-      drawHangingRocks(props, level, ground, current.step, inView, time)
       for (const { x, y } of level.cannons) {
         const recoil = Math.max(0, (recoils.get(x) ?? 0) - delta * 4)
         recoils.set(x, recoil)
@@ -224,6 +223,7 @@ export const createView = ({ app }: Stage, level: Level): View => {
       drawFinish(props, level, time)
       blocks.draw(current, time, delta)
       shots.clear()
+      drawHangingRocks(props, shots, level, ground, current.step, inView, time)
       for (const player of [jeff, jacob]) drawShadow(shots, ground, player)
       for (const { x, y } of current.shots) {
         const left = x + SHOT_SPEED * (1 - alpha)

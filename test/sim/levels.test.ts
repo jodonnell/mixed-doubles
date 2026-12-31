@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { WORLD } from "@/src/sim/levels"
+import { HEADS_UP } from "@/src/sim/levels/headsUp"
 import { HIGH_ROAD } from "@/src/sim/levels/highRoad"
 import { MIND_THE_GAP } from "@/src/sim/levels/mindTheGap"
 import { PANIC_MORPH } from "@/src/sim/levels/panicMorph"
@@ -49,6 +50,10 @@ describe("the levels", () => {
     { of: MIND_THE_GAP, checkpoint: 0, end: MIND_THE_GAP.starts.step + 8 },
     { of: MIND_THE_GAP, checkpoint: 2, end: MIND_THE_GAP.starts.split + 28 },
     { of: MIND_THE_GAP, checkpoint: 3, end: MIND_THE_GAP.starts.climb + 7 },
+    { of: HEADS_UP, checkpoint: 0, end: HEADS_UP.starts.bridge + 12 },
+    { of: HEADS_UP, checkpoint: 1, end: HEADS_UP.starts.cliff + 8 },
+    { of: HEADS_UP, checkpoint: 2, end: HEADS_UP.starts.split + 25 },
+    { of: HEADS_UP, checkpoint: 4, end: HEADS_UP.starts.summit + 12 },
     { of: HIGH_ROAD, checkpoint: null, end: HIGH_ROAD.starts.ladder + 10 },
     { of: HIGH_ROAD, checkpoint: 0, end: HIGH_ROAD.starts.spring + 14 },
     { of: HIGH_ROAD, checkpoint: 1, end: HIGH_ROAD.starts.chasm + 18 },

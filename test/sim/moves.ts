@@ -1,6 +1,7 @@
 import { groundOf } from "@/src/sim/blocks"
 import { isSolid } from "@/src/sim/level"
-import { TILE } from "@/src/sim/units"
+import { ROCK_STEPS, sinceFall } from "@/src/sim/rocks"
+import { PIXEL, TILE } from "@/src/sim/units"
 import type { World } from "@/src/sim/world"
 import type { Held, play } from "./play"
 
@@ -32,10 +33,25 @@ export const createPair = (game: Game) => {
   }
   const columnOf = (who: Who) => game.world.players[who].x / TILE
 
+  /** Whether a rock comes down on whoever runs on from here. */
+  const isRockAhead = (who: Who) => {
+    const { step, players } = game.world
+    return game.level.rocks.some((spot) => {
+      const ahead = spot.x - players[who].x
+      if (ahead < -0.8 * TILE || ahead > 5 * TILE) return false
+      const from = Math.max(0, ahead - 0.8 * TILE) / (4 * PIXEL)
+      const to = (ahead + 0.8 * TILE) / (4 * PIXEL)
+      const since = sinceFall(spot, step)
+      const isFalling = (after: number) => (since + after) % ROCK_STEPS < 65
+      return isFalling(from) || isFalling(to)
+    })
+  }
+
   /** Runs right, and jumps at walls, at edges with nothing below, and over shots. */
   const running = (who: Who, to: number) => {
     const { x, y, speedY, isGrounded } = game.world.players[who]
     if (x / TILE >= to) return {}
+    if (isGrounded && isRockAhead(who)) return {}
     const ground = groundOf(game.level, game.world.blocks)
     const ahead = Math.floor((x + TILE * 0.45) / TILE)
     const feet = Math.ceil(y / TILE) - 1
@@ -78,6 +94,19 @@ export const createPair = (game: Game) => {
       until(
         () => columnOf("jacob") >= to,
         () => ({ jeff, jacob: { ...SHIELD, right: true } }),
+      )
+    },
+    /** Jeff keeps below the roof of the shield. */
+    huddle(to: number) {
+      until(
+        () => columnOf("jacob") >= to,
+        () => {
+          const apart = columnOf("jacob") - columnOf("jeff")
+          return {
+            jeff: { right: apart > 0.3, left: apart < -0.1 },
+            jacob: { ...SHIELD, right: apart < 0.8 },
+          }
+        },
       )
     },
     pull(who: Who, held: Held = {}) {
