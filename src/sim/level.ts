@@ -6,6 +6,9 @@ export type Place = Readonly<{ x: number; y: number }>
 /** It hangs from its top, in the middle of its tiles. */
 export type Vine = Readonly<{ x: number; top: number; bottom: number }>
 
+/** Where the Colossus strikes, or along which floor he throws. */
+export type Target = Readonly<{ kind: "fist" | "throw"; at: Place }>
+
 /** From which column the view moves how far in a step. The first is from 0. */
 export type Scroll = readonly Readonly<{ from: number; speed: number }>[]
 
@@ -23,6 +26,9 @@ export type Level = Readonly<{
   rocks: readonly Place[]
   /** What Jeff can climb. */
   vines: readonly Vine[]
+  targets: readonly Target[]
+  /** Where the Colossus can't follow any more. Where there is none, it is missing. */
+  chaseEnd: number | null
   /** Both start again from the last one that they reached. */
   checkpoints: readonly Place[]
   /** Both players must get past it to win. If it is missing, they can't. */
@@ -38,6 +44,9 @@ const CANNON = "C"
 const SPIKES = "^"
 const ROCK = "r"
 const VINE = "v"
+const FIST = "!"
+const THROW = ">"
+const CHASE_END = "E"
 const CHECKPOINT = "K"
 
 /** Every place with a mark, at the middle of its tile's lower side. */
@@ -77,7 +86,8 @@ const findOne = (rows: readonly string[], mark: string): Place => {
  * Reads a level that is drawn in text: `#` is solid, `A` is where Jeff (the
  * Architect) starts and `G` where Jacob (the Guardian) does. `C` is a cannon, `K` a checkpoint
  * and `F` the finish. `x` crumbles, `w` breaks when it is rammed, and `^` are spikes.
- * From `r` rocks fall, and `v` is a vine. `1` is a switch for the gates that are `a`, `2`
+ * From `r` rocks fall, and `v` is a vine. In the level of
+ * the Colossus, he strikes at `!`, throws along the floor of `>`, and falls at `E`. `1` is a switch for the gates that are `a`, `2`
  * for `b` and so on. The rest is open.
  */
 export const parseLevel = (
@@ -97,6 +107,11 @@ export const parseLevel = (
     spikes: findAll(rows, SPIKES),
     rocks: findAll(rows, ROCK),
     vines: findVines(rows),
+    targets: [
+      ...findAll(rows, FIST).map((at) => ({ kind: "fist" as const, at })),
+      ...findAll(rows, THROW).map((at) => ({ kind: "throw" as const, at })),
+    ],
+    chaseEnd: findAll(rows, CHASE_END)[0]?.x ?? null,
     checkpoints: findAll(rows, CHECKPOINT).sort((a, b) => a.x - b.x),
     finish: findAll(rows, FINISH)[0]?.x ?? null,
     scroll: typeof scroll === "number" ? [{ from: 0, speed: scroll }] : scroll,

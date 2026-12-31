@@ -1,5 +1,6 @@
 import { groundOf, smashBlocks, stepBlocks, type Blocks } from "./blocks"
 import { smashingOf } from "./ball"
+import { createColossus, fistOf, stepColossus, type Colossus } from "./colossus"
 import { bridgeOf } from "./bridge"
 import { moveHanging } from "./glider"
 import { moveJacob, topOf } from "./jacob"
@@ -36,7 +37,7 @@ export type Outcome =
   | Readonly<{
       isWon: false
       who: Who
-      how: "edge" | "fall" | "shot" | "spikes" | "rock"
+      how: "edge" | "fall" | "shot" | "spikes" | "rock" | "fist" | "boulder"
     }>
 
 /** Everything that changes as the game goes on. It is never changed in place. */
@@ -49,6 +50,8 @@ export type World = Readonly<{
   shots: readonly Shot[]
   rocks: readonly Rock[]
   blocks: Blocks
+  /** The boss, where there is one. */
+  colossus: Colossus | null
   /** The last one that both reached, by its place in the level's list. */
   checkpoint: number | null
   /** Missing while the game goes on. */
@@ -76,6 +79,7 @@ export const createWorld = (
     shots: [],
     rocks: [],
     blocks: { crumbs: [], openGates: "", smashed: [] },
+    colossus: createColossus(level, at?.x ?? 0),
     checkpoint,
     outcome: null,
   }
@@ -90,12 +94,18 @@ const findCheckpoint = (
   return reached > (checkpoint ?? -1) ? reached : checkpoint
 }
 
-/** It never stops or goes back. */
-const moveCamera = (level: Level, { camera, players }: World): number =>
-  Math.max(
-    camera + scrollSpeedAt(level, (camera + PACED_AT) / TILE),
+/** It never stops or goes back. While the Colossus is dazed, there is time to breathe. */
+const moveCamera = (
+  level: Level,
+  { camera, players, colossus }: World,
+): number => {
+  const speed = scrollSpeedAt(level, (camera + PACED_AT) / TILE)
+  const isDazed = colossus !== null && colossus.dazed > 0
+  return Math.max(
+    camera + (isDazed ? Math.floor(speed / 2) : speed),
     Math.min(players.jeff.x, players.jacob.x) - FAR_AHEAD,
   )
+}
 
 /** Nobody can run ahead of the view. */
 const keepInView = (player: Player, camera: number): Player => ({
@@ -150,17 +160,22 @@ const roofsOf = ({ jeff, jacob }: Both<Player>): Box[] => {
 
 const findOutcome = (
   level: Level,
-  { camera, players, shots, rocks }: World,
+  { camera, players, shots, rocks, colossus }: World,
 ): Outcome | null => {
   const rockBoxes = rocks.map(boxOfRock)
+  const fist = fistOf(colossus)
   for (const who of ["jeff", "jacob"] as const) {
     const { x, y } = players[who]
     if (x - BODY_WIDTH / 2 <= camera) return { isWon: false, who, how: "edge" }
     if (y > level.rows.length * TILE) return { isWon: false, who, how: "fall" }
     // Not from behind, by one that is on its way elsewhere
-    const shotBoxes = shots.filter((shot) => x <= shot.x).map(boxOfShot)
-    if (isHit(players[who], shotBoxes)) {
-      return { isWon: false, who, how: "shot" }
+    const coming = shots.filter(({ x: at, speedX }) => (at - x) * speedX <= 0)
+    const hit = coming.find((shot) => isHit(players[who], [boxOfShot(shot)]))
+    if (hit) {
+      return { isWon: false, who, how: hit.speedX < 0 ? "shot" : "boulder" }
+    }
+    if (fist && isHit(players[who], [fist])) {
+      return { isWon: false, who, how: "fist" }
     }
     if (isHit(players[who], rockBoxes)) {
       return { isWon: false, who, how: "rock" }
@@ -229,13 +244,24 @@ export const stepWorld = (
     (shot) => !shield || !overlaps(boxOfShot(shot), shield),
   )
   const roofs = roofsOf({ jeff, jacob })
+  const nextBlocks = stepBlocks(level, blocks, [jeff, jacob])
+  const boss =
+    world.colossus &&
+    stepColossus(level, world.colossus, {
+      step,
+      camera,
+      blocks: nextBlocks,
+      middle: (jeff.x + jacob.x) / 2,
+      roof: roofOf(jacob),
+    })
   const next: World = {
     ...world,
     step,
     camera,
-    shots,
+    shots: [...shots, ...(boss?.thrown ?? [])],
     rocks: moveRocks(ground, world.rocks, step, view, roofs),
-    blocks: stepBlocks(level, blocks, [jeff, jacob]),
+    blocks: nextBlocks,
+    colossus: boss?.colossus ?? null,
     players: {
       jeff: keepInView(jeff, camera),
       jacob: keepInView(jacob, camera),

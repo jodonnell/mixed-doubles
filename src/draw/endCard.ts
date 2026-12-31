@@ -37,6 +37,18 @@ const REMARKS = {
     "Look up more.",
     "Geology: one. You: none.",
   ],
+  fist: [
+    "He says he didn't see you there.",
+    "Now available as a poster.",
+    "The shadow was the hint.",
+    "High five! Low five. Very low.",
+  ],
+  boulder: [
+    "Look back now and then.",
+    "Bowled over.",
+    "A strike! For the other team.",
+    "He never misses twice.",
+  ],
   shot: [
     "That's what shields are for.",
     "Caught it. With the face.",
@@ -49,6 +61,8 @@ const HAPPENED = {
   fall: "fell in",
   shot: "got shot",
   rock: "met a rock",
+  fist: "got flattened",
+  boulder: "got bowled over",
   spikes: "found the spikes",
 }
 
