@@ -369,7 +369,9 @@ export const createSigns = (level: Level): Signs => {
   }
 
   const logo = createLogo()
-  add(logo.container, 480, 58)
+  // The Colossus stands in front of all this, and whoever has got to him knows it.
+  const hasRoom = level.chaseEnd === null
+  if (hasRoom) add(logo.container, 480, 58)
   const title = `Level ${WORLD.findIndex((each) => each === known) + 1}: ${known?.name}`
   add(board([line(title, 19)], COLORS.white), 800, 318)
   const jeff = [
@@ -382,8 +384,10 @@ export const createSigns = (level: Level): Signs => {
     line("hold [↓] shield [,] glider [.] ball"),
     line("[/] pull Jeff"),
   ]
-  add(board(jeff, COLORS.jeff), 290, 236)
-  add(board(jacob, COLORS.jacob), 670, 236)
+  if (hasRoom) {
+    add(board(jeff, COLORS.jeff), 290, 236)
+    add(board(jacob, COLORS.jacob), 670, 236)
+  }
 
   for (const { section, column, row, color, lines } of SIGNS.get(level) ?? []) {
     const sign = board(
@@ -397,7 +401,7 @@ export const createSigns = (level: Level): Signs => {
     draw: (time, camera) => {
       logo.draw(time)
       // They would be written on his face.
-      if (level.chaseEnd === null) return
+      if (hasRoom) return
       for (const sign of container.children) {
         const left = sign.x - sign.width / 2 - camera
         sign.alpha = Math.max(
