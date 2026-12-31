@@ -32,6 +32,17 @@ describe("a cannon", () => {
     })
   })
 
+  it("doesn't hit whoever has got past its muzzle", () => {
+    const game = play(["............", "...CAG......", "############"])
+    game.hold(200)
+    game.until(({ players }) => players.jeff.x < 4.1 * TILE, {
+      jeff: { left: true },
+    })
+    game.hold(200)
+    expect(game.world.shots).not.toEqual([])
+    expect(game.world.outcome).toBeNull()
+  })
+
   it.each(["jeff", "jacob"] as const)("can't be passed by %s alone", (who) => {
     // Whatever the moment of the jump, with the other player out of the way
     for (let every = 10; every < 60; every += 1) {

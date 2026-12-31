@@ -152,12 +152,13 @@ const findOutcome = (
   level: Level,
   { camera, players, shots, rocks }: World,
 ): Outcome | null => {
-  const shotBoxes = shots.map(boxOfShot)
   const rockBoxes = rocks.map(boxOfRock)
   for (const who of ["jeff", "jacob"] as const) {
     const { x, y } = players[who]
     if (x - BODY_WIDTH / 2 <= camera) return { isWon: false, who, how: "edge" }
     if (y > level.rows.length * TILE) return { isWon: false, who, how: "fall" }
+    // Not from behind, by one that is on its way elsewhere
+    const shotBoxes = shots.filter((shot) => x <= shot.x).map(boxOfShot)
     if (isHit(players[who], shotBoxes)) {
       return { isWon: false, who, how: "shot" }
     }
