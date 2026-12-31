@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { WORLD } from "@/src/sim/levels"
+import { COLOSSUS } from "@/src/sim/levels/colossus"
 import { HANGING_OUT } from "@/src/sim/levels/hangingOut"
 import { HEADS_UP } from "@/src/sim/levels/headsUp"
 import { HIGH_ROAD } from "@/src/sim/levels/highRoad"
@@ -41,6 +42,24 @@ describe("the levels", () => {
     },
   )
 
+  it("has the Colossus attack in both ways, and hit three times before he falls", () => {
+    const game = play(COLOSSUS.level)
+    const attacks = new Set<string>()
+    const { step } = game
+    game.step = (held) => {
+      step(held)
+      const attack = game.world.colossus?.attack
+      if (attack) attacks.add(`${attack.kind} at ${attack.at.x}`)
+    }
+    playAsPair(game)
+    const count = (kind: string) =>
+      [...attacks].filter((each) => each.startsWith(kind)).length
+    expect(count("fist")).toBeGreaterThan(2)
+    expect(count("throw")).toBeGreaterThan(1)
+    expect(game.world.colossus?.hits).toHaveLength(3)
+    expect(game.world.colossus?.fallenAt).not.toBeNull()
+  })
+
   /** Each starts at a checkpoint, and ends where the way needs both. */
   const together = [
     {
@@ -65,6 +84,10 @@ describe("the levels", () => {
     { of: HANGING_OUT, checkpoint: 4, end: HANGING_OUT.starts.split + 27 },
     { of: HANGING_OUT, checkpoint: 5, end: HANGING_OUT.starts.ruins + 12 },
     { of: PANIC_MORPH, checkpoint: 0, end: PANIC_MORPH.starts.runUp + 13 },
+    { of: COLOSSUS, checkpoint: 1, end: COLOSSUS.starts.pillar + 13 },
+    { of: COLOSSUS, checkpoint: 2, end: COLOSSUS.starts.tower + 10 },
+    { of: COLOSSUS, checkpoint: 4, end: COLOSSUS.starts.spring + 12 },
+    { of: COLOSSUS, checkpoint: 5, end: COLOSSUS.starts.chasm + 18 },
   ]
   const cases = together.flatMap((each) => [
     { ...each, who: "jeff" as const },

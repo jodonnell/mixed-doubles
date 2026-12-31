@@ -1,3 +1,4 @@
+import { COLOSSUS } from "@/src/sim/levels/colossus"
 import { HANGING_OUT } from "@/src/sim/levels/hangingOut"
 import { HEADS_UP } from "@/src/sim/levels/headsUp"
 import { HIGH_ROAD } from "@/src/sim/levels/highRoad"
@@ -207,12 +208,43 @@ const PANIC: Record<keyof typeof PANIC_MORPH.starts, Solution> = {
   end: GAP.end,
 }
 
+const BOSS: Record<keyof typeof COLOSSUS.starts, Solution> = {
+  start: GAP.start,
+  fist: (pair, at) => pair.both(at + 30),
+  tunnel(pair, at) {
+    pair.both(at + 3)
+    pair.retreat(at + 28)
+    pair.both(at + 30)
+  },
+  pillar: PANIC.runUp,
+  crumbling: (pair, at) => pair.both(at + 27),
+  tower(pair, at) {
+    pair.ladder(at + 10, 5)
+    pair.vineUp(at + 17, 2, true)
+    pair.run({ jeff: at + 21.4 })
+    pair.run({ jacob: at + 26 }, {})
+    pair.both(at + 34)
+  },
+  hail(pair, at) {
+    pair.both(at + 3)
+    pair.huddle(at + 31)
+  },
+  spring: PANIC.spring,
+  sprint: PANIC.sprint,
+  chasm(pair, at) {
+    pair.glide(at + 8, at + 18.5)
+    pair.both(at + 44)
+  },
+  end: GAP.end,
+}
+
 const LEVELS = [
   { ...MIND_THE_GAP, solutions: GAP },
   { ...HEADS_UP, solutions: UP },
   { ...HIGH_ROAD, solutions: ROAD },
   { ...HANGING_OUT, solutions: HANGING },
   { ...PANIC_MORPH, solutions: PANIC },
+  { ...COLOSSUS, solutions: BOSS },
 ]
 
 /** Plays a level, from the start of a section or all of it. */

@@ -1,5 +1,6 @@
 import { Container } from "pixi.js"
 import { WORLD } from "@/src/sim/levels"
+import { COLOSSUS } from "@/src/sim/levels/colossus"
 import { HANGING_OUT } from "@/src/sim/levels/hangingOut"
 import { HEADS_UP } from "@/src/sim/levels/headsUp"
 import { HIGH_ROAD } from "@/src/sim/levels/highRoad"
@@ -262,12 +263,89 @@ const PANIC_SIGNS: readonly Sign[] = [
   },
 ]
 
+const COLOSSUS_SIGNS: readonly Sign[] = [
+  {
+    section: "fist",
+    column: 4,
+    row: 3.2,
+    color: COLORS.shot,
+    lines: [
+      "He is behind you, and he is cross.",
+      "Get away from the red mark!",
+    ],
+  },
+  {
+    section: "fist",
+    column: 16,
+    row: 3.2,
+    color: COLORS.jacob,
+    lines: ["or stay under Jacob's shield"],
+  },
+  {
+    section: "tunnel",
+    column: 2.5,
+    row: 3.4,
+    color: COLORS.shot,
+    lines: ["In there he throws, from behind"],
+  },
+  {
+    section: "tunnel",
+    column: 10,
+    row: 5.2,
+    color: COLORS.jacob,
+    lines: ["Jacob: tap [←] then hold [↓]"],
+  },
+  {
+    section: "tunnel",
+    column: 18,
+    row: 5.2,
+    color: COLORS.jeff,
+    lines: ["Jeff: stay ahead of Jacob"],
+  },
+  {
+    section: "pillar",
+    column: 4,
+    row: 3.2,
+    color: COLORS.sun,
+    lines: ["Bring the ruins down on him!"],
+  },
+  {
+    section: "tower",
+    column: 4,
+    row: 4,
+    color: COLORS.jeff,
+    lines: ["Jeff: ladder [Q]"],
+  },
+  {
+    section: "tower",
+    column: 24.5,
+    row: 4.6,
+    color: COLORS.sun,
+    lines: ["The switch drops them on him"],
+  },
+  {
+    section: "hail",
+    column: 4,
+    row: 4.4,
+    color: COLORS.jacob,
+    lines: ["Fists AND rocks?", "Stay under the shield"],
+  },
+  {
+    section: "chasm",
+    column: 3,
+    row: 4,
+    color: COLORS.sun,
+    lines: ["He can't fly. Can you?"],
+  },
+]
+
 const SIGNS = new Map<Level, readonly Sign[]>([
   [MIND_THE_GAP.level, GAP_SIGNS],
   [HEADS_UP.level, HEADS_UP_SIGNS],
   [HIGH_ROAD.level, ROAD_SIGNS],
   [HANGING_OUT.level, HANGING_SIGNS],
   [PANIC_MORPH.level, PANIC_SIGNS],
+  [COLOSSUS.level, COLOSSUS_SIGNS],
 ])
 
 export type Signs = Readonly<{

@@ -3,7 +3,7 @@ import { join, section } from "./join"
 import { GAP_SECTIONS } from "./mindTheGap"
 
 /** The ball, and then every form in one level, faster and faster. */
-const PANIC_SECTIONS = {
+export const PANIC_SECTIONS = {
   start: GAP_SECTIONS.start,
   /** Jacob needs a run-up. */
   barrier: section(

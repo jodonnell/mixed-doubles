@@ -5,7 +5,9 @@ import type { Input } from "@/src/session/input"
 import { createRollback, MAX_GUESSED } from "@/src/session/rollback"
 import { startRun } from "@/src/session/run"
 import { NO_BUTTONS, type Buttons } from "@/src/sim/buttons"
+import type { Level } from "@/src/sim/level"
 import { LEVELS } from "@/src/sim/levels"
+import { COLOSSUS } from "@/src/sim/levels/colossus"
 import { randomBelow, seedRandom } from "@/src/sim/random"
 import type { Who, World } from "@/src/sim/world"
 import { playAsPair } from "../sim/pair"
@@ -17,7 +19,11 @@ type Sent = { due: number; input: Input; lead: number }
 /** Two computers. Whatever is sent takes from `least` to `most` rounds, and keeps its order. */
 const connect = (
   read: (who: Who, step: number) => Buttons,
-  { least = 0, most = 0 }: { least?: number; most?: number } = {},
+  {
+    least = 0,
+    most = 0,
+    level = 0,
+  }: { least?: number; most?: number; level?: number } = {},
 ) => {
   let random = seedRandom(7)
   let round = 0
@@ -30,7 +36,7 @@ const connect = (
     return createRollback({
       levels: LEVELS,
       who,
-      start: startRun(LEVELS),
+      start: startRun(LEVELS, level),
       readButtons: () => read(who, step++),
       send(input, lead) {
         const drawn = randomBelow(random, most - least + 1)
@@ -80,9 +86,9 @@ const mash = (who: Who, step: number): Buttons => {
   }
 }
 
-/** What two do who know the level: the buttons of each step. */
-const solve = () => {
-  const game = play(LEVELS[0])
+/** What two do who know a level: the buttons of each step. */
+const solve = (level: Level) => {
+  const game = play(level)
   const taped: { jeff: Buttons; jacob: Buttons }[] = []
   const step = game.step
   game.step = (held) => {
@@ -111,7 +117,7 @@ describe("a game over a network", () => {
   })
 
   it("can be won, with everything told once to each", () => {
-    const taped = solve()
+    const taped = solve(LEVELS[0])
     const read = (who: Who, step: number) => taped[step]?.[who] ?? NO_BUTTONS
     let step = 0
     const told: GameEvent[] = []
@@ -132,6 +138,23 @@ describe("a game over a network", () => {
       for (const kind of ["win", "checkpoint", "pull", "clutch"]) {
         expect(count(events[who], kind)).toBe(count(told, kind))
       }
+    }
+  })
+
+  it("is the same for both with the Colossus in it, up to his fall", () => {
+    const level = LEVELS.indexOf(COLOSSUS.level)
+    const taped = solve(LEVELS[level])
+    const { games, certain, events, run } = connect(
+      (who, step) => taped[step]?.[who] ?? NO_BUTTONS,
+      { least: 2, most: 11, level },
+    )
+    run(taped.length + 60)
+    const both = Math.min(certain.jeff.length, certain.jacob.length)
+    expect(both).toBeGreaterThanOrEqual(taped.length)
+    expect(certain.jeff.slice(0, both)).toEqual(certain.jacob.slice(0, both))
+    for (const who of ["jeff", "jacob"] as const) {
+      expect(games[who].current().colossus?.fallenAt).not.toBeNull()
+      expect(events[who].filter(({ kind }) => kind === "win")).toHaveLength(1)
     }
   })
 

@@ -1,5 +1,6 @@
 import { groundOf } from "@/src/sim/blocks"
 import { isSolid } from "@/src/sim/level"
+import { FIST_DROPS_AT } from "@/src/sim/colossus"
 import { ROCK_STEPS, sinceFall } from "@/src/sim/rocks"
 import { PIXEL, TILE } from "@/src/sim/units"
 import type { World } from "@/src/sim/world"
@@ -48,11 +49,29 @@ export const createPair = (game: Game) => {
     })
   }
 
+  /** Which way to go to get out from under the fist of the Colossus: 0 is to stay. */
+  const awayFromFist = (who: Who): -1 | 0 | 1 | null => {
+    const attack = game.world.colossus?.attack
+    if (attack?.kind !== "fist" || attack.since > FIST_DROPS_AT + 10) {
+      return null
+    }
+    const { x } = game.world.players[who]
+    const half = 1.6 * TILE
+    if (x > attack.at.x + half) return null
+    const left = FIST_DROPS_AT - attack.since
+    const steps = (attack.at.x + half - x) / (4 * PIXEL) + 10
+    if (steps < left) return 1
+    return x > attack.at.x - half ? -1 : 0
+  }
+
   /** Runs right, and jumps at walls, at edges with nothing below, and over shots. */
   const running = (who: Who, to: number) => {
     const { x, y, speedY, isGrounded } = game.world.players[who]
     if (x / TILE >= to) return {}
     if (isGrounded && isRockAhead(who)) return {}
+    const away = awayFromFist(who)
+    if (isGrounded && away === 0) return {}
+    if (isGrounded && away === -1) return { left: true }
     const ground = groundOf(game.level, game.world.blocks)
     const ahead = Math.floor((x + TILE * 0.45) / TILE)
     const feet = Math.ceil(y / TILE) - 1
@@ -106,6 +125,20 @@ export const createPair = (game: Game) => {
           return {
             jeff: { right: apart > 0.3, left: apart < -0.1 },
             jacob: { ...SHIELD, right: apart < 0.8 },
+          }
+        },
+      )
+    },
+    /** The other way round: Jacob looks back, and Jeff keeps in front. */
+    retreat(to: number) {
+      if (game.world.players.jacob.facing > 0) step({ jacob: { left: true } })
+      until(
+        () => columnOf("jacob") >= to,
+        () => {
+          const apart = columnOf("jeff") - columnOf("jacob")
+          return {
+            jeff: { right: apart < 0.2, left: apart > 0.6 },
+            jacob: { ...SHIELD, right: apart > -0.1 },
           }
         },
       )
