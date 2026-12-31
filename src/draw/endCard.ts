@@ -31,6 +31,12 @@ const REMARKS = {
     "They were there the whole time.",
     "Ow. Also: ow.",
   ],
+  rock: [
+    "It only wanted a hug.",
+    "It shook its head. That was the hint.",
+    "Look up more.",
+    "Geology: one. You: none.",
+  ],
   shot: [
     "That's what shields are for.",
     "Caught it. With the face.",
@@ -42,6 +48,7 @@ const HAPPENED = {
   edge: "got eaten",
   fall: "fell in",
   shot: "got shot",
+  rock: "met a rock",
   spikes: "found the spikes",
 }
 

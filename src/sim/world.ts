@@ -1,14 +1,16 @@
 import { groundOf, smashBlocks, stepBlocks, type Blocks } from "./blocks"
 import { smashingOf } from "./ball"
+import { bridgeOf } from "./bridge"
 import { moveHanging } from "./glider"
 import { moveJacob, topOf } from "./jacob"
 import { moveJeff } from "./jeff"
-import { overlaps } from "./box"
+import { overlaps, type Box } from "./box"
 import { NO_BUTTONS, type Buttons } from "./buttons"
 import { scrollSpeedAt, type Level, type Place } from "./level"
 import { bodyOf, BODY_WIDTH, carry, createPlayer, type Player } from "./player"
 import { movePulled, startPulled, startsHanging, startsPull } from "./pull"
-import { shieldOf } from "./shield"
+import { boxOfRock, moveRocks, type Rock } from "./rocks"
+import { roofOf, shieldOf } from "./shield"
 import { boxOfShot, moveShots, type Shot } from "./shots"
 import { PIXEL, TILE } from "./units"
 
@@ -34,7 +36,7 @@ export type Outcome =
   | Readonly<{
       isWon: false
       who: Who
-      how: "edge" | "fall" | "shot" | "spikes"
+      how: "edge" | "fall" | "shot" | "spikes" | "rock"
     }>
 
 /** Everything that changes as the game goes on. It is never changed in place. */
@@ -45,6 +47,7 @@ export type World = Readonly<{
   camera: number
   players: Both<Player>
   shots: readonly Shot[]
+  rocks: readonly Rock[]
   blocks: Blocks
   /** The last one that both reached, by its place in the level's list. */
   checkpoint: number | null
@@ -71,6 +74,7 @@ export const createWorld = (
       jacob: start(level.jacobStart, TILE / 2),
     },
     shots: [],
+    rocks: [],
     blocks: { crumbs: [], openGates: "", smashed: [] },
     checkpoint,
     outcome: null,
@@ -115,23 +119,50 @@ const isOnSpikes = (level: Level, player: Player): boolean =>
     }),
   )
 
-/** A bridge lies under the shots. */
-const isHit = (player: Player, shots: readonly Shot[]): boolean => {
+/** A bridge lies under the shots, and rocks break on it. */
+const isHit = (player: Player, boxes: readonly Box[]): boolean => {
   if (isOutOfReach(player) || player.form === "bridge") return false
   const body = bodyOf(player)
-  return shots.some((shot) => overlaps(boxOfShot(shot), body))
+  return boxes.some((box) => overlaps(box, body))
+}
+
+/** As thick as a plank. */
+const BRIDGE_HEIGHT = 12 * PIXEL
+
+/** What rocks break on, besides the ground. */
+const roofsOf = ({ jeff, jacob }: Both<Player>): Box[] => {
+  const roof = roofOf(jacob)
+  const bridge = bridgeOf(jeff)
+  return [
+    ...(roof ? [roof] : []),
+    ...(bridge
+      ? [
+          {
+            left: bridge.left,
+            right: bridge.right,
+            top: bridge.y,
+            bottom: bridge.y + BRIDGE_HEIGHT,
+          },
+        ]
+      : []),
+  ]
 }
 
 const findOutcome = (
   level: Level,
-  { camera, players, shots }: World,
+  { camera, players, shots, rocks }: World,
 ): Outcome | null => {
+  const shotBoxes = shots.map(boxOfShot)
+  const rockBoxes = rocks.map(boxOfRock)
   for (const who of ["jeff", "jacob"] as const) {
     const { x, y } = players[who]
     if (x - BODY_WIDTH / 2 <= camera) return { isWon: false, who, how: "edge" }
     if (y > level.rows.length * TILE) return { isWon: false, who, how: "fall" }
-    if (isHit(players[who], shots)) {
+    if (isHit(players[who], shotBoxes)) {
       return { isWon: false, who, how: "shot" }
+    }
+    if (isHit(players[who], rockBoxes)) {
+      return { isWon: false, who, how: "rock" }
     }
     if (isOnSpikes(level, players[who])) {
       return { isWon: false, who, how: "spikes" }
@@ -192,15 +223,17 @@ export const stepWorld = (
     : jeffMoved
   const step = world.step + 1
   const shield = shieldOf(jacob)
-  const shots = moveShots(ground, world.shots, step, {
-    left: camera,
-    right: camera + VIEW_WIDTH,
-  }).filter((shot) => !shield || !overlaps(boxOfShot(shot), shield))
+  const view = { left: camera, right: camera + VIEW_WIDTH }
+  const shots = moveShots(ground, world.shots, step, view).filter(
+    (shot) => !shield || !overlaps(boxOfShot(shot), shield),
+  )
+  const roofs = roofsOf({ jeff, jacob })
   const next: World = {
     ...world,
     step,
     camera,
     shots,
+    rocks: moveRocks(ground, world.rocks, step, view, roofs),
     blocks: stepBlocks(level, blocks, [jeff, jacob]),
     players: {
       jeff: keepInView(jeff, camera),

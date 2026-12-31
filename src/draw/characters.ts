@@ -367,7 +367,7 @@ export type Characters = Readonly<{
 /** How whoever lost it leaves, which is only for show. */
 const leave = (
   container: Container,
-  how: "edge" | "fall" | "shot" | "spikes",
+  how: (Outcome & { isWon: false })["how"],
   ended: number,
 ) => {
   if (how === "edge") {
