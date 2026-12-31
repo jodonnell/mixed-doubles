@@ -31,6 +31,7 @@ export const createPair = (game: Game) => {
       step(held())
     }
   }
+  const isGrounded = (who: Who) => game.world.players[who].isGrounded
   const columnOf = (who: Who) => game.world.players[who].x / TILE
 
   /** Whether a rock comes down on whoever runs on from here. */
@@ -143,6 +144,71 @@ export const createPair = (game: Game) => {
       )
       pair.run({ jeff: wall + 0.6 }, { jacob: SHIELD })
     },
+    /** Jeff gets on the vine in a column, and up to the ground beside it, that starts at a row. */
+    vineUp(column: number, row: number, isHigh = false, isShotAt = isHigh) {
+      const jacob = isShotAt ? SHIELD : {}
+      pair.run({ jacob: column - 0.7 - (isHigh ? 0 : 1) })
+      if (isHigh) {
+        const top = game.world.players.jacob.y
+        pair.run({ jeff: column - 2 }, { jacob })
+        until(
+          (world) =>
+            isStanding("jeff", world) && world.players.jeff.y < top - TILE,
+          () => ({
+            jeff: {
+              right: columnOf("jeff") < column - 1,
+              jump: !game.world.players.jeff.held.jump || !isGrounded("jeff"),
+            },
+            jacob,
+          }),
+        )
+        step({ jacob })
+      }
+      until(
+        ({ players }) =>
+          players.jeff.isClimbing && players.jeff.y <= row * TILE,
+        () => ({
+          jeff: {
+            right: columnOf("jeff") < column + 0.4,
+            jump: columnOf("jeff") > column - (isHigh ? 1 : 0.2),
+          },
+          jacob,
+        }),
+      )
+      step({ jacob })
+      until(
+        (world) => isStanding("jeff", world),
+        () => ({ jeff: { right: true, jump: true }, jacob }),
+      )
+    },
+    /** And then pulls Jacob up after him. */
+    vine(column: number, row: number, isHigh = false) {
+      pair.vineUp(column, row, isHigh)
+      pair.pull("jeff")
+    },
+    /** Jeff goes from vine to vine, and on to the other side. */
+    swing(edge: number, vines: readonly number[], to: number, held?: Held) {
+      pair.run({ jeff: edge - 0.5 }, held)
+      for (const column of vines) {
+        until(
+          ({ players }) => players.jeff.isClimbing && columnOf("jeff") > column,
+          () => ({ ...held, jeff: { right: true, jump: true } }),
+        )
+        // Only a new press is a hop.
+        step({ ...held, jeff: { jump: true } })
+        until(
+          ({ players }) => players.jeff.y < 4 * TILE,
+          () => ({ ...held, jeff: { jump: true } }),
+        )
+      }
+      until(
+        (world) => columnOf("jeff") > to && isStanding("jeff", world),
+        () => ({
+          ...held,
+          jeff: { right: columnOf("jeff") < to + 0.4, jump: true },
+        }),
+      )
+    },
     climb(wall: number) {
       pair.lift(wall)
       pair.pull("jeff")
@@ -202,6 +268,25 @@ export const createPair = (game: Game) => {
       )
       const jacob = { right: true, y: true }
       for (let i = 0; i < 8; i += 1) step({ jacob })
+      step({ jeff: { grab: true }, jacob })
+      until(
+        (world) => columnOf("jacob") > to && isStanding("jacob", world),
+        () => ({ jacob: { ...jacob, right: columnOf("jacob") < to + 0.5 } }),
+      )
+      until(
+        (world) => isStanding("jeff", world),
+        () => ({}),
+      )
+    },
+    /** From high enough, Jacob gets over with a jump, and takes Jeff along. */
+    carry(edge: number, to: number) {
+      pair.run({ jeff: edge - 1, jacob: edge - 0.5 })
+      const jacob = { right: true, y: true }
+      step({ jacob: { right: true, jump: true } })
+      for (let i = 0; i < 16; i += 1) {
+        step({ jacob: { right: true, jump: true } })
+      }
+      step({ jacob })
       step({ jeff: { grab: true }, jacob })
       until(
         (world) => columnOf("jacob") > to && isStanding("jacob", world),

@@ -1,5 +1,6 @@
 import { Container } from "pixi.js"
 import { WORLD } from "@/src/sim/levels"
+import { HANGING_OUT } from "@/src/sim/levels/hangingOut"
 import { HEADS_UP } from "@/src/sim/levels/headsUp"
 import { HIGH_ROAD } from "@/src/sim/levels/highRoad"
 import { MIND_THE_GAP } from "@/src/sim/levels/mindTheGap"
@@ -178,6 +179,65 @@ const ROAD_SIGNS: readonly Sign[] = [
   },
 ]
 
+const HANGING_SIGNS: readonly Sign[] = [
+  {
+    section: "vine",
+    column: 4,
+    row: 6,
+    color: COLORS.jeff,
+    lines: ["Jeff: hold [W] to climb", "[D] hops off"],
+  },
+  {
+    section: "vine",
+    column: 13.6,
+    row: 3,
+    color: COLORS.jeff,
+    lines: ["then Jeff: [E]"],
+  },
+  {
+    section: "highVine",
+    column: 5.4,
+    row: 5.4,
+    color: COLORS.jacob,
+    lines: ["Too high for Jeff?", "Hop on the shield"],
+  },
+  {
+    section: "swing",
+    column: 3,
+    row: 4.4,
+    color: COLORS.jeff,
+    lines: ["From vine to vine:", "[D] and hold [W]"],
+  },
+  {
+    section: "tower",
+    column: 4,
+    row: 6,
+    color: COLORS.white,
+    lines: ["Ladder, then vine"],
+  },
+  {
+    section: "tower",
+    column: 28.6,
+    row: 2.2,
+    color: COLORS.jacob,
+    lines: ["Jacob: jump, hold [,]", "Jeff: [E] to grab on"],
+  },
+  {
+    section: "split",
+    column: 3.4,
+    row: 5.4,
+    color: COLORS.white,
+    lines: ["Jeff climbs", "Jacob goes under"],
+  },
+  {
+    section: "ruins",
+    column: 3,
+    row: 6,
+    color: COLORS.shot,
+    lines: ["No time to look around"],
+  },
+]
+
 const PANIC_SIGNS: readonly Sign[] = [
   {
     section: "barrier",
@@ -206,6 +266,7 @@ const SIGNS = new Map<Level, readonly Sign[]>([
   [MIND_THE_GAP.level, GAP_SIGNS],
   [HEADS_UP.level, HEADS_UP_SIGNS],
   [HIGH_ROAD.level, ROAD_SIGNS],
+  [HANGING_OUT.level, HANGING_SIGNS],
   [PANIC_MORPH.level, PANIC_SIGNS],
 ])
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { WORLD } from "@/src/sim/levels"
+import { HANGING_OUT } from "@/src/sim/levels/hangingOut"
 import { HEADS_UP } from "@/src/sim/levels/headsUp"
 import { HIGH_ROAD } from "@/src/sim/levels/highRoad"
 import { MIND_THE_GAP } from "@/src/sim/levels/mindTheGap"
@@ -58,6 +59,11 @@ describe("the levels", () => {
     { of: HIGH_ROAD, checkpoint: 0, end: HIGH_ROAD.starts.spring + 14 },
     { of: HIGH_ROAD, checkpoint: 1, end: HIGH_ROAD.starts.chasm + 18 },
     { of: HIGH_ROAD, checkpoint: 2, end: HIGH_ROAD.starts.tower + 10 },
+    { of: HANGING_OUT, checkpoint: 0, end: HANGING_OUT.starts.highVine + 11 },
+    { of: HANGING_OUT, checkpoint: 2, end: HANGING_OUT.starts.cave + 11 },
+    { of: HANGING_OUT, checkpoint: 3, end: HANGING_OUT.starts.tower + 8 },
+    { of: HANGING_OUT, checkpoint: 4, end: HANGING_OUT.starts.split + 27 },
+    { of: HANGING_OUT, checkpoint: 5, end: HANGING_OUT.starts.ruins + 12 },
     { of: PANIC_MORPH, checkpoint: 0, end: PANIC_MORPH.starts.runUp + 13 },
   ]
   const cases = together.flatMap((each) => [

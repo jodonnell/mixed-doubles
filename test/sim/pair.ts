@@ -1,3 +1,4 @@
+import { HANGING_OUT } from "@/src/sim/levels/hangingOut"
 import { HEADS_UP } from "@/src/sim/levels/headsUp"
 import { HIGH_ROAD } from "@/src/sim/levels/highRoad"
 import { MIND_THE_GAP } from "@/src/sim/levels/mindTheGap"
@@ -126,6 +127,59 @@ const ROAD: Record<keyof typeof HIGH_ROAD.starts, Solution> = {
   end: GAP.end,
 }
 
+const HANGING: Record<keyof typeof HANGING_OUT.starts, Solution> = {
+  start: GAP.start,
+  vine(pair, at) {
+    pair.vine(at + 9, 4)
+    pair.both(at + 16)
+  },
+  steps: (pair, at) => pair.both(at + 12.6),
+  highVine(pair, at) {
+    pair.vine(at + 10, 3, true)
+    pair.both(at + 18)
+  },
+  broken(pair, at) {
+    pair.bridge(at + 7)
+    pair.bridge(at + 16)
+    pair.both(at + 25)
+  },
+  swing(pair, at) {
+    pair.both(at + 6)
+    pair.run({ jacob: at + 7.4 })
+    pair.swing(at + 8, [at + 9, at + 12], at + 14.1)
+    pair.pull("jeff")
+    pair.both(at + 22)
+  },
+  cave(pair, at) {
+    pair.both(at + 3)
+    pair.huddle(at + 9.2)
+    pair.vine(at + 10, 3, true)
+    pair.huddle(at + 24)
+    pair.both(at + 28)
+  },
+  tower(pair, at) {
+    pair.ladder(at + 8, 4)
+    pair.vine(at + 16, 2)
+    pair.carry(at + 24, at + 32.2)
+    pair.both(at + 38)
+  },
+  split(pair, at) {
+    pair.vineUp(at + 7, 4, false, true)
+    pair.swing(at + 13, [at + 14, at + 16], at + 18.1, { jacob: SHIELD })
+    pair.shield(at + 24.4)
+    pair.run({ jeff: at + 27.4 })
+    pair.run({ jacob: at + 29 })
+    pair.both(at + 36)
+  },
+  ruins(pair, at) {
+    pair.bridge(at + 7)
+    pair.both(at + 25)
+    pair.vine(at + 30, 4)
+    pair.both(at + 55)
+  },
+  end: GAP.end,
+}
+
 const PANIC: Record<keyof typeof PANIC_MORPH.starts, Solution> = {
   start: GAP.start,
   barrier(pair, at) {
@@ -157,6 +211,7 @@ const LEVELS = [
   { ...MIND_THE_GAP, solutions: GAP },
   { ...HEADS_UP, solutions: UP },
   { ...HIGH_ROAD, solutions: ROAD },
+  { ...HANGING_OUT, solutions: HANGING },
   { ...PANIC_MORPH, solutions: PANIC },
 ]
 
