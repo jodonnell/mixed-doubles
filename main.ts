@@ -3,7 +3,12 @@ import type { Result } from "./src/draw/endCard"
 import { createView, dangerOf } from "./src/draw/view"
 import { createControls } from "./src/session/controls"
 import { findEvents, type GameEvent } from "./src/session/events"
-import { createGame } from "./src/session/game"
+import { createOnlinePanel } from "./src/draw/onlinePanel"
+import { createOnline } from "./src/net/online"
+import { peerTransport } from "./src/net/peerTransport"
+import { createRoomCode, linkToRoom, roomInLink } from "./src/net/rooms"
+import { createGame, type Game } from "./src/session/game"
+import type { OnlineGame } from "./src/session/rollback"
 import { createKeyboard } from "./src/session/keyboard"
 import { createLoop } from "./src/session/loop"
 import { createRecord } from "./src/session/record"
@@ -12,6 +17,7 @@ import { countScore, NO_SCORE } from "./src/session/score"
 import { createMusic } from "./src/sound/music"
 import { createSpeaker } from "./src/sound/speaker"
 import { createSounds } from "./src/sound/sounds"
+import type { Who } from "./src/sim/world"
 import { FIRST_LEVEL } from "./src/sim/firstLevel"
 
 /** For how long a loss is seen as it happened, before its replay. */
@@ -48,28 +54,108 @@ const setPaused = (paused: boolean) => {
   if (paused) loop.stop()
   else loop.start()
 }
-/** After a win there is nothing to go on with but a new game. */
-const restart = (isNew = result?.outcome.isWon ?? false) => {
-  if (isNew) game.startOver()
-  else game.restart()
+const onRestart = () => {
   view.reset(game.current())
   result = null
   replay = null
   sinceResult = 0
-  if (isPaused) setPaused(false)
 }
+const restart = () => {
+  if (isPaused) setPaused(false)
+  game.restart()
+}
+const startOver = () => {
+  if (isPaused) setPaused(false)
+  game.startOver()
+}
+/** The other player can't be made to wait. */
+const togglePause = () => !onlineGame && !result && setPaused(!isPaused)
 /** Start on a gamepad does what is wanted at the time. */
-const onStart = () => (result ? restart() : setPaused(!isPaused))
+const onStart = () => (result ? restart() : togglePause())
 
 const keyboard = createKeyboard({
-  onRestart: () => restart(),
-  onStartOver: () => restart(true),
+  onRestart: restart,
+  onStartOver: startOver,
   onMute: speaker.toggleMute,
-  onPause: () => !result && setPaused(!isPaused),
+  onPause: togglePause,
 })
 const controls = createControls(keyboard, onStart)
-const game = createGame(level, controls.read, onEvent)
-const loop = createLoop({ step: game.step })
+const localGame = createGame(level, controls.read, onEvent, onRestart)
+let game: Game = localGame
+let onlineGame: OnlineGame | null = null
+const loop = createLoop({
+  step: () => game.step(),
+  speed: () => onlineGame?.speed() ?? 1,
+})
+
+/** They outlive a reload of this tab, so that it finds back to its game. */
+const GUEST = "shape-happens-guest"
+const ROOM = "shape-happens-room"
+const guest = sessionStorage.getItem(GUEST) ?? createRoomCode()
+sessionStorage.setItem(GUEST, guest)
+
+const switchTo = (next: Game, online: OnlineGame | null) => {
+  if (isPaused) setPaused(false)
+  game = next
+  onlineGame = online
+  onRestart()
+}
+const online = createOnline({
+  level,
+  transport: peerTransport,
+  build: __BUILD__,
+  guest,
+  readButtons: controls.readAll,
+  onEvent,
+  onRestart,
+  onGame(next) {
+    // They may come back to it after the connection was lost.
+    if (!onlineGame) score = NO_SCORE
+    switchTo(next, next)
+  },
+  onStatus(status) {
+    panel.show(status)
+    const { kind } = status
+    const isOver = kind !== "playing" && kind !== "lost"
+    if (isOver && onlineGame) {
+      switchTo(localGame, null)
+      localGame.startOver()
+    }
+  },
+})
+const host = (code: string, who: Who) => {
+  sessionStorage.setItem(ROOM, `${code} ${who}`)
+  online.host(code, who)
+}
+const panel = createOnlinePanel({
+  onHost: (who) => host(createRoomCode(), who),
+  onJoin(code) {
+    history.replaceState(null, "", linkToRoom(location.href, code))
+    online.join(code)
+  },
+  onLeave() {
+    sessionStorage.removeItem(ROOM)
+    history.replaceState(null, "", location.pathname)
+    online.leave()
+  },
+})
+const invited = roomInLink(location.href)
+const [ownCode, ownWho] = sessionStorage.getItem(ROOM)?.split(" ") ?? []
+if (invited) online.join(invited)
+else if (ownCode) host(ownCode, ownWho === "jeff" ? "jeff" : "jacob")
+
+/** Short waits come and go, and would only flicker. */
+const SECONDS_TO_TELL = 0.7
+let heldUp = 0
+const tellHeldUp = (delta: number) => {
+  if (!onlineGame) return
+  const before = heldUp
+  heldUp = onlineGame.isHeldUp() ? heldUp + delta : 0
+  if (before < SECONDS_TO_TELL && heldUp >= SECONDS_TO_TELL) {
+    panel.setHeldUp(true)
+  }
+  if (before >= SECONDS_TO_TELL && heldUp === 0) panel.setHeldUp(false)
+}
 
 /** Rises on the way to the finish, and as the void comes close. */
 const tension = () => {
@@ -99,6 +185,7 @@ view.onFrame((delta) => {
   controls.poll()
   loop.advance()
   advanceReplay(delta)
+  tellHeldUp(delta)
   music.play(tension(), delta)
   music.muffle(isPaused || (result !== null && !result.outcome.isWon))
   const shown = replay ?? { ...game, alpha: loop.alpha }

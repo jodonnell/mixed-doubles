@@ -2,3 +2,107 @@ body {
   margin: 0;
 }
 
+.online {
+  position: fixed;
+  bottom: 12px;
+  right: 12px;
+  max-width: 270px;
+  font:
+    15px "Open Sans",
+    sans-serif;
+  color: #fff;
+}
+
+.online:has(p) {
+  padding: 12px;
+  border-radius: 12px;
+  background: #1c1433ee;
+}
+
+.online p {
+  margin: 0 0 8px;
+}
+
+.online .row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.online button,
+.online input {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 7px 12px;
+  border: 2px solid #6b5a94;
+  border-radius: 8px;
+  background: #2f2350;
+  color: #fff;
+  font: inherit;
+}
+
+.online button {
+  flex: none;
+  cursor: pointer;
+}
+
+.online button:hover {
+  border-color: #fff;
+}
+
+.online .main {
+  border-color: #ffdd4a;
+}
+
+.online button.jeff {
+  border-color: #ff9f2e;
+}
+
+.online button.jacob {
+  border-color: #3dbbff;
+}
+
+.online .name.jeff {
+  color: #ff9f2e;
+}
+
+.online .name.jacob {
+  color: #3dbbff;
+}
+
+.online .code {
+  font-size: 20px;
+  letter-spacing: 2px;
+}
+
+.online .link {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.online .problem {
+  color: #ff8a8a;
+}
+
+.online .problem:empty,
+.online .wait {
+  display: none;
+}
+
+.online.held .wait {
+  display: block;
+}
+
+.online .name {
+  flex: 1;
+}
+
+.online:has(.name) .row {
+  margin: 0;
+}
+
+.online.held:has(.name) .row {
+  margin-bottom: 8px;
+}

@@ -13,6 +13,8 @@
 - `src/sim/` has the rules of the game, and is pure: no browser, clock, `Math.random` or imports from outside it. Lint and
   `tsconfig.sim.json` refuse them. Time is counted in steps, and random numbers are drawn from a seed kept in the state.
 - `src/session/` runs those rules in fixed steps. `src/draw/` shows them with Pixi. Neither decides what happens.
+- `src/net/` connects two computers. Each runs the whole game and sends only its player's buttons, so the rules must give the
+  same result everywhere. `src/session/rollback.ts` guesses the other player's buttons and corrects wrong guesses.
 - Import images, fonts and sounds from `assets/` in code, so that each build has them. Don't write their paths as text.
 
 ## Tests
