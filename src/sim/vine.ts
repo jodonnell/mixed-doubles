@@ -27,8 +27,10 @@ export const climbVine = (
   if (!jeff.isClimbing && (!buttons.jump || jeff.speedY < 0)) return null
   // From the ground it is a jump first.
   if (jeff.isGrounded) return null
-  const vine = level.vines.find((each) =>
-    overlaps(bodyOf(jeff), boxOfVine(each)),
+  // Not the one that he has just left, or passed.
+  const isBehind = ({ x }: Vine) => (x - jeff.x) * jeff.speedX < 0
+  const vine = level.vines.find(
+    (each) => overlaps(bodyOf(jeff), boxOfVine(each)) && !isBehind(each),
   )
   if (!vine) return null
   const isHop =

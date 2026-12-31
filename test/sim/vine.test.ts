@@ -104,4 +104,20 @@ describe("a vine", () => {
     )
     expect(game.world.players.jeff.y).toBe(4 * TILE)
   })
+  it("lets go of Jeff even right below a ceiling", () => {
+    const game = play([
+      "##############",
+      "...v..........",
+      "...v..........",
+      "GA............",
+      "##############",
+    ])
+    game.until(({ players }) => players.jeff.isClimbing, {
+      jeff: { right: true, jump: true },
+    })
+    game.hold(60, { jeff: { jump: true } })
+    game.until(({ players }) => players.jeff.x > 6 * TILE, {
+      jeff: { right: true, jump: true },
+    })
+  })
 })
