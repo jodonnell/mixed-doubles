@@ -9,7 +9,6 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "deploy": "scripts/deploy.sh",
     "knip": "knip",
     "electron": "electron electron/main.cjs",
     "package": "npm run build && electron-builder --config electron-builder.config.cjs",

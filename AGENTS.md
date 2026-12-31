@@ -27,7 +27,8 @@
 
 ## Working in the cloud
 
-Big pieces of work can go to a cloud VM of their own. Do small jobs, merging and deploying on this computer.
+Big pieces of work can go to a cloud VM of their own. Do small jobs and merging on this computer.
+Pushing to `main` deploys: GitHub runs the tests, and puts the build on the live site if they pass.
 
 - **Start one** from a pushed branch, as the VM gets it from GitHub. It needs a terminal:
   `tmux new-session -d -s cloud-<job> 'claude --name "vm-<worktree>-<job>" --cloud "$(cat <file with the task>)"; sleep 60'`,
@@ -38,5 +39,5 @@ Big pieces of work can go to a cloud VM of their own. Do small jobs, merging and
 - **Nobody is told when it is done.** Have it push an empty commit named `Done: ...` last, and wait for that in the background,
   for 75 minutes at most without a push. One can freeze: start another from what it had pushed, and tell the old one to stop.
 - **Whoever started it** checks its branch, merges the latest `main` into it, sees the tests at GitHub pass, and merges it.
-  A cloud session never pushes to `main` or `deploy`.
+  A cloud session never pushes to `main`.
 - `scripts/cloud-start.sh` gets Node and the packages ready there, and does nothing on this computer.

@@ -10,5 +10,7 @@ npm run test:e2e -> the built game in a browser (first: npx playwright install c
 npm run prettier
 npm run electron -> the last build in a window
 npm run package -> installers, in release/
-npm run deploy -> tests, builds and pushes to the deploy branch, for the live site
 ```
+
+Whatever is pushed to `main` goes to the live site by itself, once its tests pass at GitHub:
+https://jodonnell.github.io/mixed-doubles/
