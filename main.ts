@@ -250,6 +250,7 @@ const advanceReplay = (delta: number) => {
   replay.advance(delta)
 }
 
+views.forEach((each, i) => each.show(i === game.level()))
 /** Longer than a view takes to open, as a level starts. */
 const SECONDS_TO_OPEN = 0.6
 const padMoves = createPadMoves()
@@ -282,6 +283,5 @@ stage.onFrame((delta) => {
   })
 })
 view().reset(game.current())
-views.forEach((each, i) => each.show(i === game.level()))
 holdOrGoOn()
 document.documentElement.dataset.started = "true"

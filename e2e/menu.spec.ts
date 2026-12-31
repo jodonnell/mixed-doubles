@@ -2,10 +2,7 @@ import { expect, test, type Page } from "@playwright/test"
 
 const open = async (page: Page, path = "/") => {
   await page.goto(path)
-  // Without a graphics card, as at GitHub, the first picture takes long.
-  await expect(page.locator("html[data-started]")).toBeAttached({
-    timeout: 15_000,
-  })
+  await expect(page.locator("html[data-started]")).toBeAttached()
 }
 const menuOf = (page: Page) => page.getByRole("dialog", { name: "Menu" })
 const focused = (page: Page) => page.locator(":focus")
